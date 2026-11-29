@@ -9,6 +9,7 @@ from src.recommendation import recommend_top_k, score_jobs
 
 @pytest.fixture
 def example_jobs():
+    """Provide three distinct job descriptions for controlled ranking checks."""
     return pd.DataFrame({
         "job_id": ["1", "2", "3"],
         "title": ["Python Developer", "Accountant", "Nurse"],
@@ -21,6 +22,7 @@ def example_jobs():
 
 
 def test_matching_ranks_related_job_first(example_jobs):
+    """Rank the related job first, break zero-score ties, and preserve input."""
     matcher = TextMatcher().fit(example_jobs)
     candidate = {"skills": ["Python", "programming"]}
 
@@ -34,6 +36,7 @@ def test_matching_ranks_related_job_first(example_jobs):
 
 
 def test_unknown_words_produce_zero_scores(example_jobs):
+    """Return zero similarity when candidate words are outside the vocabulary."""
     matcher = TextMatcher().fit(example_jobs)
     scores = matcher.score({"skills": ["zzzxxyy"]})
 
@@ -41,6 +44,7 @@ def test_unknown_words_produce_zero_scores(example_jobs):
 
 
 def test_changed_job_order_is_rejected(example_jobs):
+    """Reject reordered jobs to prevent assigning scores to the wrong postings."""
     matcher = TextMatcher().fit(example_jobs)
 
     with pytest.raises(ValueError, match="jobs must match"):
@@ -52,6 +56,7 @@ def test_changed_job_order_is_rejected(example_jobs):
 
 
 def test_duplicate_job_ids_are_rejected(example_jobs):
+    """Reject duplicate posting identifiers before fitting the text matcher."""
     example_jobs.loc[1, "job_id"] = "1"
 
     with pytest.raises(ValueError, match="unique"):
@@ -59,6 +64,7 @@ def test_duplicate_job_ids_are_rejected(example_jobs):
 
 
 def test_skill_coverage_normalizes_and_deduplicates():
+    """Normalize skill labels, remove duplicates, and preserve unknown coverage."""
     result = skill_coverage([" Python ", "SQL"], ["python", "Python", "AWS"])
     assert result["skill_score"] == 0.5
     assert result["matched_skills"] == ["python"]
@@ -67,6 +73,7 @@ def test_skill_coverage_normalizes_and_deduplicates():
 
 
 def test_hybrid_fallback_and_skill_only_exclusion(example_jobs):
+    """Check hybrid weighting, text fallback, and unknown skill-score exclusion."""
     example_jobs["skills"] = [["python", "aws"], [], ["nursing"]]
     matcher = TextMatcher().fit(example_jobs)
     candidate = {"skills": ["python"]}
@@ -84,6 +91,7 @@ def test_hybrid_fallback_and_skill_only_exclusion(example_jobs):
 
 @pytest.mark.parametrize("weight", [-0.1, 1.1, float("nan")])
 def test_invalid_hybrid_weight(example_jobs, weight):
+    """Reject hybrid weights outside the unit interval, including NaN."""
     matcher = TextMatcher().fit(example_jobs)
     with pytest.raises(ValueError, match="text_weight"):
         score_jobs({}, example_jobs, matcher=matcher, text_weight=weight)
