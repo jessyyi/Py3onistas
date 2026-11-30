@@ -19,7 +19,7 @@ from src.resume_revisions import proposed_revisions, reflow_bullets
 from src.resume_studio import build_resume_docx
 
 
-RESUME = (Path(__file__).parent / "fixtures" / "synthetic_healthcare_analytics_resume.txt").read_text()
+RESUME = (Path(__file__).parent / "fixtures" / "synthetic_healthcare_analytics_resume.txt").read_text(encoding="utf-8")
 TARGET = TargetJob("1", "Healthcare Economics Analyst", "Full historical dataset",
                    "synthetic", 0, ("SQL", "Python", "R", "Statistics", "Excel"), False)
 
