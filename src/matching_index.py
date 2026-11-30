@@ -28,6 +28,13 @@ class PrecomputedTextMatcher:
     """Shared read-only job resources; each query allocates only its score vector."""
 
     def __init__(self, jobs, vectorizer, matrix):
+        """Retain precomputed resources by reference without fitting or copying.
+
+        Args:
+            jobs: Job table in the same row order as matrix.
+            vectorizer: Fitted TF-IDF vectorizer aligned with matrix columns.
+            matrix: L2-normalized float32 sparse job vectors.
+        """
         self.jobs = jobs
         self.vectorizer = vectorizer
         self.job_vectors = matrix
@@ -154,6 +161,21 @@ def read_matching_index(directory):
 
 @st.cache_resource(show_spinner="Loading full matching index...", max_entries=1)
 def _cached_matching_index(directory, version):
+    """Load a validated index, caching one resource by directory and version.
+
+    Args:
+        directory: Path to trusted, offline-built matching artifacts.
+        version: Expected artifact_version tuple, included in the cache key.
+
+    Returns:
+        A shared PrecomputedTextMatcher with index_version set to version.
+        Cache hits reuse the resource without reloading or revalidating files.
+
+    Raises:
+        FileNotFoundError: If required matching artifacts are unavailable.
+        ValueError: If artifact validation fails or the version changes while
+            loading on a cache miss.
+    """
     matcher = read_matching_index(directory)
     if artifact_version(directory) != version:
         raise ValueError("Matching artifacts changed while loading.")
@@ -169,6 +191,24 @@ def load_matching_index(directory=DATA):
 
 @st.cache_resource(show_spinner="Preparing demonstration matching...", max_entries=1)
 def _sample_matcher(path, version):
+    """Fit a sample matcher, caching one resource by CSV path and content hash.
+
+    Args:
+        path: Job CSV path with job_id, title, and description columns.
+        version: Expected file_hash value, included in the cache key.
+
+    Returns:
+        A shared fitted TextMatcher with index_version set to version, missing
+        and duplicate job IDs removed, and skill labels normalized or extracted.
+        Cache hits reuse the matcher without rereading or refitting the sample.
+
+    Raises:
+        FileNotFoundError: If the CSV is unavailable.
+        KeyError: If columns needed for preprocessing are missing.
+        SyntaxError: If a bracket-prefixed label contains invalid Python syntax.
+        ValueError: If labels cannot be parsed, fitting fails, or the file hash
+            changes while loading on a cache miss.
+    """
     from src.feature_extraction import extract_skills
     from src.matching import TextMatcher
     jobs = pd.read_csv(path).dropna(subset=["job_id"]).drop_duplicates("job_id").reset_index(drop=True)
