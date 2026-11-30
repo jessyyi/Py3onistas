@@ -67,6 +67,9 @@ def clear_draft(state):
         state[f"studio_{field}"] = state["jobscope_resume_draft"][field]
     for key in ("studio_upload", "studio_paste", "studio_matching_text",
                 "studio_draft_ready", "jobscope_matching_transfer",
+                "jobscope_resume_original", "jobscope_resume_target",
+                "jobscope_resume_comparison", "jobscope_open_target_studio",
+                "resume_matching_upload", "resume_matching_paste",
                 "jobscope_matching_profile",
                 "resume_matching_fingerprint", "resume_matching_skills",
                 "resume_matching_education", "resume_matching_experience"):

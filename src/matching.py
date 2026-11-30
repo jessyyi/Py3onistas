@@ -42,6 +42,16 @@ def profile_to_text(profile: CandidateProfile) -> str:
     ])
 
 
+def prepare_candidate(skills: str, education: str, experience: str) -> CandidateProfile:
+    """Prepare the confirmed fields used by the Job Matching interface."""
+    return {
+        "candidate_id": "web_user",
+        "skills": list(dict.fromkeys(skill.strip() for skill in skills.split(",") if skill.strip())),
+        "education": education.strip(),
+        "experience": experience.strip(),
+    }
+
+
 class TextMatcher:
     """Prepare job vectors once and reuse them for candidate scoring."""
 
@@ -102,6 +112,11 @@ class TextMatcher:
         return cosine_similarity(
             candidate_vector, self.job_vectors
         ).ravel()
+
+    def score_row(self, candidate: CandidateProfile, position: int) -> float:
+        """Score one posting with the same fitted model and cosine similarity."""
+        query = self.vectorizer.transform([profile_to_text(candidate)])
+        return float(cosine_similarity(query, self.job_vectors[position])[0, 0])
 
 
 def skill_coverage(
