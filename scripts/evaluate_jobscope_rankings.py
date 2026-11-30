@@ -1,8 +1,9 @@
 """Evaluate JobScope methods on the same fully annotated 15-job pools.
 
 Run from the repository root after three annotators have completed their scores.
-Jessy's AI-assisted draft must be personally reviewed before results are reported
-as an independent three-human-annotator evaluation.
+The recorded ratings began with AI-assisted suggestions and were reviewed
+individually. Treat their median as a provisional reference, not independent
+blind human ground truth.
 """
 from pathlib import Path
 

@@ -9,13 +9,31 @@ from __future__ import annotations
 import re
 import unicodedata
 
-SECTION_HEADERS = {
+MATCHING_SECTION_HEADERS = {
     "education": {"education", "academic background", "academic history", "educational background"},
     "experience": {"experience", "work experience", "professional experience", "employment history", "work history", "internships", "professional background"},
     "skills": {"skills", "technical skills", "core competencies", "skills and tools"},
     "projects": {"projects", "selected projects", "academic projects", "personal projects"},
     "summary": {"professional summary", "summary", "profile", "career summary", "about me", "objective"},
     "other": {"awards", "certifications", "publications", "leadership", "activities", "research"},
+}
+STUDIO_SECTION_HEADERS = {
+    **MATCHING_SECTION_HEADERS,
+    "projects": MATCHING_SECTION_HEADERS["projects"] | {
+        "research and projects", "research & projects", "research projects",
+        "selected research projects",
+    },
+    "experience": MATCHING_SECTION_HEADERS["experience"] | {
+        "internship experience", "research experience", "relevant experience",
+        "professional and research experience", "professional & research experience",
+        "leadership experience",
+    },
+    "other": MATCHING_SECTION_HEADERS["other"] | {
+        "honors and awards", "licenses and certifications", "extracurricular activities",
+        "volunteer experience", "community service", "languages", "patents",
+        "professional memberships", "interests", "additional information",
+        "other information", "interests and activities",
+    },
 }
 
 EDUCATION_PATTERN = re.compile(
@@ -69,10 +87,18 @@ def _name_segment(segment: str) -> str:
     return value
 
 
-def _contact(text: str) -> dict[str, object]:
+def _contact(text: str, *, studio: bool = False) -> dict[str, object]:
     """Read unlabeled header contacts and cautiously identify the first name."""
-    header = "\n".join(line.strip() for line in text.splitlines() if line.strip())
-    lines = header.splitlines()[:5]
+    lines = []
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line:
+            continue
+        if studio and _heading(line, studio=True):
+            break
+        lines.append(line)
+        if len(lines) == 5:
+            break
     header = "\n".join(lines)
     email = EMAIL_PATTERN.search(header)
     phone = PHONE_PATTERN.search(header)
@@ -105,16 +131,75 @@ def _contact(text: str) -> dict[str, object]:
             "location": location_text, "links": links}
 
 
-def _heading(text: str) -> str | None:
+def _heading(text: str, *, studio: bool = False) -> str | None:
     """Identify recognized resume section headings."""
     normalized = re.sub(r"[\s:—–\-]+", " ", text.strip()).casefold()
-    normalized = normalized.strip(" •_|*#")
+    normalized = normalized.strip(" •_|*#.;" if studio else " •_|*#")
+    if studio:
+        normalized = normalized.replace("&", "and")
     if len(normalized.split()) > 3 and all(len(part) == 1 for part in normalized.split()):
         normalized = "".join(normalized.split())
-    for category, words in SECTION_HEADERS.items():
+    for category, words in (STUDIO_SECTION_HEADERS if studio else MATCHING_SECTION_HEADERS).items():
         if normalized in words or normalized in {word.replace(" ", "") for word in words}:
             return category
     return None
+
+
+def extract_resume_content(text: str) -> dict[str, object]:
+    """Retain complete, editable resume sections without matching-summary limits.
+
+    Matching continues to use ``extract_profile_evidence``. Unknown text and
+    supported secondary sections remain available in Additional Information.
+    """
+    contact = _contact(text, studio=True)
+    sections = {field: [] for field in ("summary", "education", "experience", "projects", "skills", "additional")}
+    order = []
+    blocks = []
+    active = "additional"
+    current_block = []
+    saw_heading = False
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line:
+            if sections[active] and sections[active][-1] != "":
+                sections[active].append("")
+                current_block.append("")
+            continue
+        category = _heading(line, studio=True)
+        if (category is None and saw_heading and line.endswith(":")
+                and line[:-1].isupper() and 1 <= len(line.split()) <= 5
+                and not any(word.casefold().strip(":") in ROLE_WORDS | COMPANY_WORDS
+                            for word in line.split())):
+            category = "other"
+        if category:
+            if current_block:
+                blocks.append({"field": active, "text": "\n".join(current_block).strip()})
+                current_block = []
+            active = "additional" if category == "other" else category
+            saw_heading = True
+            if active not in order:
+                order.append(active)
+            # Preserve specific headings, including internship and research
+            # experience, as editable text inside the destination section.
+            if active == "additional" or line.casefold().strip(" :.;—–-") not in {
+                "summary", "professional summary", "education", "experience",
+                "projects", "skills", "technical skills",
+            }:
+                sections[active].append(line)
+                current_block.append(line)
+            continue
+        if not saw_heading and (line == contact["name"] or line.casefold() in GENERIC_HEADER
+                                or EMAIL_PATTERN.search(line) or PHONE_PATTERN.search(line)
+                                or URL_PATTERN.search(line) or LOCATION_PATTERN.fullmatch(line)):
+            continue
+        sections[active].append(line)
+        current_block.append(line)
+        if active not in order:
+            order.append(active)
+    if current_block:
+        blocks.append({"field": active, "text": "\n".join(current_block).strip()})
+    result = {field: "\n".join(lines).strip() for field, lines in sections.items()}
+    return {**contact, **result, "section_order": order, "section_blocks": blocks}
 
 
 def parse_sections(text: str) -> dict[str, list[str]]:
@@ -167,6 +252,7 @@ def extract_profile_evidence(text: str) -> dict[str, object]:
         "education_lines": education,
         "experience_lines": experience,
         "project_lines": _unique(sections["projects"], 8),
+        "skills_lines": _unique(sections["skills"], len(sections["skills"])),
         "education_summary": " · ".join(education[:2]) if education else "Not clearly identified — confirm manually",
         "experience_summary": " · ".join(experience[:2]) if experience else "Not clearly identified — confirm manually",
         "education_found": bool(education),

@@ -11,9 +11,77 @@ TEMPLATES = {
     "Editorial Modern": {"color": (81, 56, 69), "font": "Aptos", "size": 10},
     "Research Minimal": {"color": (47, 82, 72), "font": "Aptos", "size": 10},
 }
+SECTION_TITLES = {"summary": "Professional Summary", "education": "Education",
+                  "experience": "Experience", "projects": "Projects", "skills": "Skills",
+                  "additional": "Additional Information"}
 
 
-def build_resume_docx(profile: dict[str, str], template: str = "Technical Classic") -> bytes:
+def ordered_resume_sections(profile: dict) -> list[tuple[str, str]]:
+    """Keep imported section order, using edited field text when it changes."""
+    headings = SECTION_TITLES
+    blocks = profile.get("section_blocks", [])
+    originals = profile.get("original_fields", {})
+    by_field = {}
+    for block in blocks:
+        by_field.setdefault(block.get("field"), []).append(block)
+    edited_blocks = {}
+    for field, originals_for_field in by_field.items():
+        current = profile.get(field, "")
+        if (field not in headings or len(originals_for_field) < 2
+                or current == originals.get(field)):
+            continue
+        lines = current.splitlines()
+        # An accepted cleanup can remove the first redundant heading. Later
+        # anchors still recover the interleaved blocks, including an empty first block.
+        positions = [0]
+        start = 0
+        first_anchor = originals_for_field[0]["text"].splitlines()[0].strip()
+        for index, line in enumerate(lines):
+            if line.strip():
+                start = index + 1 if line.strip() == first_anchor else index
+                break
+        for block in originals_for_field[1:]:
+            heading_line = block["text"].splitlines()[0].strip()
+            position = next((index for index in range(start, len(lines))
+                             if lines[index].strip() == heading_line), None)
+            if position is None:
+                break
+            positions.append(position)
+            start = position + 1
+        if len(positions) == len(originals_for_field):
+            edited_blocks[field] = [
+                "\n".join(lines[(0 if index == 0 else position):
+                                (positions[index + 1] if index + 1 < len(positions) else len(lines))]).strip()
+                for index, position in enumerate(positions)
+            ]
+    output = []
+    used = set()
+    block_index = {}
+    for block in blocks:
+        field = block.get("field")
+        if field not in headings or not profile.get(field, "").strip():
+            continue
+        index = block_index.get(field, 0)
+        block_index[field] = index + 1
+        if profile[field] == originals.get(field):
+            output.append((headings[field], block["text"]))
+        elif field in edited_blocks:
+            if edited_blocks[field][index]:
+                output.append((headings[field], edited_blocks[field][index]))
+        elif field not in used:
+            output.append((headings[field], profile[field]))
+        used.add(field)
+    for field in profile.get("section_order", []):
+        if field in headings and field not in used and profile.get(field, "").strip():
+            output.append((headings[field], profile[field]))
+            used.add(field)
+    for field, heading in headings.items():
+        if field not in used and profile.get(field, "").strip():
+            output.append((heading, profile[field]))
+    return output
+
+
+def build_resume_docx(profile: dict, template: str = "Technical Classic") -> bytes:
     """Generate a simple single-column resume using only user-confirmed content."""
     if template not in TEMPLATES:
         raise ValueError("Unknown resume template")
@@ -51,14 +119,8 @@ def build_resume_docx(profile: dict[str, str], template: str = "Technical Classi
     if contact:
         p = document.add_paragraph(contact)
         p.alignment = 1
-    for heading, field in [
-        ("Professional Summary", "summary"),
-        ("Education", "education"),
-        ("Experience", "experience"),
-        ("Projects", "projects"),
-        ("Skills", "skills"),
-    ]:
-        value = profile.get(field, "").strip()
+    for heading, value in ordered_resume_sections(profile):
+        value = value.strip()
         if not value:
             continue
         add_header(heading)

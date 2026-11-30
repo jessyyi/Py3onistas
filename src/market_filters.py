@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-import ast
 import re
 from collections import Counter
 
 import pandas as pd
+from src.app_data import normalize_labels
 
 
 STATE_SUBREGIONS = {
@@ -48,21 +48,7 @@ INDUSTRY_PATTERNS = {
 
 def labels(value) -> list[str]:
     """Convert list-like CSV/parquet cells to normalized nonempty labels."""
-    if isinstance(value, (list, tuple)):
-        return [str(x).strip() for x in value if pd.notna(x) and str(x).strip()]
-    if hasattr(value, "tolist") and not isinstance(value, str):
-        return labels(value.tolist())
-    if not isinstance(value, str) or not value.strip():
-        return []
-    s = value.strip()
-    if s.startswith("["):
-        try:
-            parsed = ast.literal_eval(s)
-            if isinstance(parsed, (tuple, list)):
-                return labels(parsed)
-        except (SyntaxError, ValueError):
-            pass
-    return [s]
+    return normalize_labels(value)
 
 
 def group_name(label: str, kind: str) -> str:

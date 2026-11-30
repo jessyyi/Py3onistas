@@ -40,6 +40,11 @@ class PrecomputedTextMatcher:
         np.add.at(scores, product.row, product.data)
         return scores
 
+    def score_row(self, candidate, position):
+        """Compare the query with one aligned row using the full index dtype."""
+        query = self.vectorizer.transform([profile_to_text(candidate)]).astype(np.float32)
+        return float((self.job_vectors[position] @ query.T).sum())
+
 
 def full_matching_available(directory=DATA):
     """Check all required files, excluding the original benchmarking matrix."""
@@ -152,6 +157,7 @@ def _cached_matching_index(directory, version):
     matcher = read_matching_index(directory)
     if artifact_version(directory) != version:
         raise ValueError("Matching artifacts changed while loading.")
+    matcher.index_version = version
     return matcher
 
 
@@ -174,7 +180,11 @@ def _sample_matcher(path, version):
                 if isinstance(v, str) and v.strip().startswith("[") else normalize_labels(v))
     if "skill_labels" not in jobs:
         jobs["skill_labels"] = jobs.description.fillna("").map(extract_skills)
-    return TextMatcher().fit(jobs)
+    matcher = TextMatcher().fit(jobs)
+    if file_hash(Path(path)) != version:
+        raise ValueError("Demonstration data changed while loading.")
+    matcher.index_version = version
+    return matcher
 
 
 def load_matching_resources(directory=None, sample_path=None, mode="auto"):

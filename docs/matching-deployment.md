@@ -29,7 +29,7 @@ To demonstrate automatic fallback:
 JOBSCOPE_MATCHING_DIR=/nonexistent/jobscope-index python -m streamlit run app.py
 ```
 
-The warning explains the unavailable resource and the pool label explicitly says
+The page displays a plain sample-mode notice, and the pool label explicitly says
 Demonstration sample. Matching never loads raw/processed full data or fits the full
 index, even if the legacy `JOBSCOPE_DATA_MODE=full` market option is present.
 Only the small committed sample is fitted when full resources cannot be used.
@@ -107,11 +107,10 @@ runtime rejects full matching before deserializing the model and falls back to s
 
 ## Validation and limitations
 
-The original 115 tests remain intact. New synthetic bundles test missing files,
-invalid metadata, checksums before deserialization, runtime mismatch, matrix and ID
-alignment, vectorizer configuration, cache invalidation, text scores, exact top-10
-rankings, missing skill fallback, full/sample selection, sample UI submission, and
-download verification. All tests run without the historical dataset.
+The final Python 3.12 suite has **194 passing tests** and can run without the
+local matching bundle. It covers artifact integrity, exact top-10 comparison on
+synthetic indexes, skill fallback, full and sample selection, category and skill
+aggregation, matching score comparisons, and the Studio editor and DOCX export.
 
 A separate local check loaded the existing full artifacts without refitting, reused
 the cached object, and compared seven profiles (five domains, empty and out-of-vocabulary)
@@ -142,6 +141,49 @@ means, not hiring probabilities. Missing education, experience or skills remain
 unknown, not disqualifying. Category labels are historical posting labels, not claims
 about a candidate's professional background. If text similarity is zero for every
 category, no career path is recommended. No new NLP processing or matching fit occurs.
+The skill-demand chart counts unique job IDs across the recommended categories, so a
+posting with several category labels contributes once per detected skill. Resume
+Studio preserves the wording of explicitly listed skills, including terms outside
+the matching dictionary; only detected dictionary skills transfer into matching.
+
+## Resume Studio and targeted optimization
+
+Studio imports text from a text-based PDF, DOCX paragraphs, or pasted input. It
+keeps complete education, experience, project, and skill sections, including the
+original order of interleaved sections. Common secondary sections such as awards,
+certifications, and activities go into Additional Information. The editor, preview,
+and DOCX export use the same ordering metadata. Scans need OCR or pasted text.
+Complex columns, tables, headers, text boxes, and ambiguous headings may require
+manual cleanup. The Word templates lay out the text in a single column.
+
+**Tailor Resume for This Job** opens Studio with the selected historical posting.
+The original import and its extracted fields, the editable draft, the target, and
+revision history live in the current Streamlit session. A target change preserves
+existing edits. **Start New Resume** clears the resume and optimization state.
+The text comparison shows additions, modifications, and removals by field.
+
+Suggestions rank complete resume bullets by overlap with detected target skills
+and give priority to existing measurements. Studio distinguishes listed skills,
+skills evidenced in education, work or projects, and unverified job skill labels.
+Full matching has no original posting text, so the suggestions use the available
+title and labels. The rules join likely PDF wraps and can miss ambiguous layouts
+or metrics. Optional revisions preview skill reordering, allowlisted spelling
+corrections, spacing and bullet cleanup, and redundant heading removal. **Accept**
+applies a proposed edit, **Keep Original** dismisses it, and **Undo Last Accepted
+Revision** restores the previous field while it still matches the accepted value.
+**Download Tailored Resume** exports the full current draft as an editable DOCX.
+
+**Compare Matching Scores** uses the original and edited Education, Experience,
+and recognized Skills fields. It checks the dataset, index version, and posting ID,
+then scores both profiles against one aligned sparse row using the existing TF-IDF
+and hybrid formulas. It reports signed score changes and matched or unverified
+skills. The baseline uses the Studio fields and can differ from the shorter
+profile used to rank recommendation cards. Scores measure model relevance.
+
+An earlier local benchmark on the same comparison implementation measured warm
+two-profile medians of **3.0 ms** for the 500-posting sample and **6.5 ms** for the
+119,055-posting index over 30 runs per mode. These timings exclude index loading,
+browser rendering, and the initial ranking across the job pool.
 
 ## Submission review
 
@@ -165,9 +207,10 @@ redistribution permission and review.
 Community Cloud deploys a GitHub branch and Python entrypoint, installs the root
 `requirements.txt`, and lets the deployer select Python in Advanced settings. Select
 **Python 3.12**. The requirements now include `-c deployment/matching-constraints.txt`,
-so Cloud installs the exact NumPy, pandas, SciPy, scikit-learn and joblib versions
-recorded in the matching metadata. `python -m pip check` in the local development
-environment reports an unrelated installed `thinc`/NumPy conflict; a clean Cloud
+so Cloud installs the index-compatible NumPy, pandas, SciPy, scikit-learn, and joblib
+versions, plus a PyArrow version compatible with the pinned NumPy. The local
+development environment's `python -m pip check` reports an unrelated installed
+`thinc`/NumPy conflict; a clean Cloud
 installation should be checked in its build logs. Cloud may use uv before pip for
 requirements, so inspect the resolved versions in those logs. No `packages.txt` is
 needed for the Python public-release path.
@@ -188,7 +231,9 @@ cold restart. It does not load the model until the app's validation has complete
 The public downloader is not a private-release client; a private release requires
 an approved authenticated delivery mechanism, and credentials must be Cloud secrets.
 
-The committed `data/app/market_jobs.parquet` and `market_metadata.json` serve Market
+The supported configuration for the existing public app is **sample Job Matching
+with 500 postings**, with the full matching Release disabled. The committed
+`data/app/market_jobs.parquet` and `market_metadata.json` serve Market
 Explorer from the repository on Cloud. Their market checksum is checked on load.
 The full matching bundle has matching copies of those files, checked against its own
 metadata and the reviewed manifest. They do not need to be copied into `data/app`.
@@ -247,12 +292,10 @@ requires a live Cloud memory and latency test. Multiple sessions, chart renderin
 cache copies, downloading, and decompression can raise the peak. Use the explicit
 sample matching mode for a reliable demonstration if the app approaches its limit.
 
-Final local test suite: **162 passed, 0 failed**. The tests cover full/sample
-matching, artifact validation, Career Fit Analysis, and Resume Studio extraction.
-A local browser check pasted a complete synthetic resume, verified the populated
-editor and expanded preview, downloaded and opened a 36,900-byte valid DOCX, and
-confirmed that its name, contact details, summary, education, experience, projects,
-and skills matched the supplied text. Editing the summary changed both preview and
-a second DOCX; importing a different resume cleared the previous candidate fields.
-Cloud deployment and public Release delivery remain untested because the Release is
-unpublished.
+Local browser validation used synthetic documents in sample and full matching
+modes. It exercised target selection, score comparisons, cross-page persistence,
+and opened the downloaded Word files to check their content and section order.
+A synthetic PDF regression for the Healthcare Economics Analyst target verified
+wrapped evidence, existing metrics, and the Accept, Keep Original, and Undo
+actions. Public full matching and Release delivery remain pending redistribution
+clearance and live capacity testing.

@@ -8,7 +8,7 @@
 
 - **NLP preprocessing and skill extraction:** Standardized job-description text and extracted dictionary-based skills. This produces interpretable job skill labels, enabling explanations beyond opaque TF-IDF scores. Existing coverage measured at 61.2% (306/500 jobs with at least one detected skill); this is detection coverage, **not extraction accuracy or recall**.
 - **Integration with matching:** Provided normalized job skills for Damir's text, skill-only, and hybrid ranking pipeline; candidate-declared skills need consistent aliases.
-- **Human evaluation design and analysis:** Constructed a 45-pair, three-profile, model-informed evaluation pool; collected Aileen and Damir ratings, plus Jessy's human-reviewed, AI-assisted judgments; calculated agreement and preliminary NDCG/Precision measures.
+- **Human evaluation design and analysis:** Constructed a 45-pair, three-profile, model-informed evaluation pool; collected all three AI-assisted, individually reviewed ratings; calculated agreement and preliminary NDCG/Precision measures.
 - **Error analysis:** Revealed that high detected-skill coverage does not establish overall job suitability, seniority fit, or professional eligibility. This directly motivates transparent ranking explanations and qualification caveats in the product.
 
 ## 2. Immediate Analysis Deliverables (Before Meeting)
@@ -31,14 +31,14 @@
 **Presentation findings:**
 - TF-IDF vs Hybrid NDCG@5: Data Science 0.798 vs 0.596; Finance 0.516 vs 0.650; Healthcare 0.463 vs 0.670.
 - Skill-only is incomplete for two profiles. Do not treat N/A as zero.
-- Aileen–Damir exact agreement 82.2%, quadratic-weighted kappa 0.816; other comparisons include AI-assisted labels.
+- Aileen–Damir exact agreement 82.2%, quadratic-weighted kappa 0.816; all comparisons include AI-assisted, individually reviewed labels.
 - Key cases: Senior Data Analyst demoted from #3 to #8 for DS; Database Administrator promoted from #10 to #5 for Finance; Nurse Practitioner #2 in Healthcare Hybrid despite relevance 0.
 
 ## 3. Suggested Final Report Section (English Copy-Ready Draft)
 
 ### Human Relevance Evaluation and Explainability
 
-We evaluated JobScope's ranking quality using three synthetic candidate profiles—Data Science, Finance, and Healthcare—and 15 judged jobs per profile. The 45 unique candidate–job pairs were assembled from the union of three recommendation methods' Top-5 outputs, supplemented with random jobs. Relevance was scored on an ordinal scale: 0 (irrelevant), 1 (partially relevant), and 2 (highly relevant). Two annotators, Aileen and Damir, scored the pairs independently; Jessy's ratings were subsequently reviewed from AI-assisted suggestions. We used median labels as provisional consensus rather than claiming an independently adjudicated gold standard.
+We evaluated JobScope's ranking quality using three synthetic candidate profiles—Data Science, Finance, and Healthcare—and 15 judged jobs per profile. The 45 unique candidate–job pairs were assembled from the union of three recommendation methods' Top-5 outputs, supplemented with random jobs. Relevance was scored on an ordinal scale: 0 (irrelevant), 1 (partially relevant), and 2 (highly relevant). All three annotators reviewed AI-assisted initial suggestions individually. We used median labels as provisional consensus rather than claiming an independently adjudicated gold standard.
 
 We assessed annotation consistency with exact agreement and quadratic-weighted Cohen's kappa, and evaluated rankings using Precision@5 (only label 2 counted as highly relevant) and graded NDCG@5/10. Aileen and Damir agreed on 82.2% of the pairs, with weighted kappa of 0.816. This supports preliminary consistency of relevance judgments, but does not by itself demonstrate model accuracy.
 
@@ -46,7 +46,7 @@ The hybrid method (text weight 0.5) achieved higher NDCG@5 than TF-IDF for Finan
 
 Qualitative error analysis exposed three failure patterns: highly relevant jobs demoted by hybrid scoring, irrelevant jobs promoted by high detected-skill coverage, and professionally regulated roles ranked highly without checking required licenses. These findings inform the user interface: show candidate skills and detected job skills separately, explain both score components, and distinguish unknown or unverified qualifications from confirmed ineligibility.
 
-**Limitations.** The evaluation pool is small and partially selected using the models under study. The label set is provisional, and one rating source was AI-assisted and later reviewed by a human. Consequently, results support exploratory comparison and product diagnosis rather than broad claims of generalization, hiring suitability, or employment probability. All referenced postings are historical.
+**Limitations.** The evaluation pool is small and partially selected using the models under study. The label set is provisional, and all three rating sources used AI-assisted initial suggestions followed by individual review. Consequently, results support exploratory comparison and product diagnosis rather than broad claims of generalization, hiring suitability, or employment probability. All referenced postings are historical.
 
 ### Contribution to RQ2 and the Product
 
@@ -58,7 +58,7 @@ This work connects NLP feature extraction to an interpretable recommendation pip
 "My contribution connects the job-description NLP pipeline to the recommendation evaluation. I standardized descriptions, extracted interpretable skill labels, and built a reproducible human relevance evaluation for three candidate profiles. This lets us compare ranking methods using human judgments rather than just model-generated similarity scores."
 
 **Slide: What we found (50–70 seconds)**
-"We evaluated 45 candidate–job pairs. The two independent human annotators agreed on about 82 percent of cases. Hybrid ranking improved NDCG@5 for the Finance and Healthcare profiles, but it performed worse than TF-IDF for Data Science. So adding skill overlap is not always beneficial. In one example, a highly relevant Senior Data Analyst role fell from rank 3 to rank 8 under Hybrid."
+"We evaluated 45 candidate–job pairs using AI-assisted initial ratings reviewed by three people. Aileen and Damir's final ratings agreed on 82.2 percent of cases. Hybrid ranking improved NDCG@5 for the Finance and Healthcare profiles, but it performed worse than TF-IDF for Data Science. So adding skill overlap is not always beneficial. In one example, a highly relevant Senior Data Analyst role fell from rank 3 to rank 8 under Hybrid."
 
 **Slide: Why it matters for users (40–50 seconds)**
 "The main limitation is that detected skill overlap is not equivalent to real job suitability. A single detected matching skill can generate an inflated coverage score, and the current pipeline does not verify professional licenses. For the final website, we will show the matched skills, unverified skills, model score components, and historical-data limitations, so candidates can understand and challenge the recommendation."

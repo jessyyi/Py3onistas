@@ -200,6 +200,6 @@ matching_page(matcher.jobs, source, "#32645b", matcher)
     assert not app.exception
     assert any("Demonstration sample" in item.value for item in app.caption)
     app.text_area(key="resume_matching_skills").set_value("python")
-    app.button[0].click().run()
+    app.button(key="find_matching_jobs").click().run()
     assert not app.exception
     assert any(item.value == "Alternative Career Paths" for item in app.subheader)
