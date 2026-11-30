@@ -1,6 +1,7 @@
 
 """Validated and cached data access for the JobScope website."""
 
+import ast
 import hashlib
 import json
 from pathlib import Path
@@ -39,18 +40,26 @@ def file_hash(path):
 
 
 def normalize_labels(value):
-    """Convert parquet arrays to Python lists."""
-    if isinstance(value, (list, tuple, np.ndarray)):
-        return [
-            str(item).strip()
-            for item in value
-            if str(item).strip()
-        ]
-
-    if isinstance(value, str) and value.strip():
-        return [value.strip()]
-
-    return []
+    """Normalize CSV strings and parquet arrays to distinct, ordered labels."""
+    if isinstance(value, np.ndarray):
+        value = value.tolist()
+    if isinstance(value, (list, tuple)):
+        items = [label for item in value for label in normalize_labels(item)]
+    elif isinstance(value, str):
+        value = value.strip()
+        if not value:
+            return []
+        if value.startswith("["):
+            try:
+                parsed = ast.literal_eval(value)
+            except (SyntaxError, ValueError):
+                parsed = None
+            if isinstance(parsed, (list, tuple)):
+                return normalize_labels(parsed)
+        items = [part.strip() for part in value.split(";") if part.strip()]
+    else:
+        return []
+    return list(dict.fromkeys(items))
 
 
 def full_market_available():

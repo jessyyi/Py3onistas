@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import ast
 import os
 import hashlib
 from collections import Counter
@@ -31,6 +30,7 @@ from src.industry_groups import LOOKUP
 from src.app_data import (
     full_market_available,
     load_market_data,
+    normalize_labels,
 )
 
 ROOT = Path(__file__).resolve().parent
@@ -43,21 +43,8 @@ THEMES = {
 
 
 def to_labels(value) -> list[str]:
-    """Convert list-like sample CSV values and parquet arrays to labels."""
-    if isinstance(value, (list, tuple)):
-        return [str(v).strip() for v in value if str(v).strip()]
-    if hasattr(value, "tolist") and not isinstance(value, str):
-        return to_labels(value.tolist())
-    if not isinstance(value, str) or not value.strip():
-        return []
-    if value.strip().startswith("["):
-        try:
-            parsed = ast.literal_eval(value)
-            if isinstance(parsed, (list, tuple)):
-                return to_labels(parsed)
-        except (SyntaxError, ValueError):
-            pass
-    return [value.strip()]
+    """Use the shared category normalization for every website data path."""
+    return normalize_labels(value)
 
 
 @st.cache_data(show_spinner="Loading historical postings...")
