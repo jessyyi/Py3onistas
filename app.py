@@ -20,7 +20,7 @@ from src.resume_profile import extract_profile_evidence
 from src.resume_studio import build_resume_docx, TEMPLATES
 from src.market_filters import (REGION_SUBREGIONS, filter_labels, filter_location, group_counts, group_name, label_counts, labels, sorted_states, state_region, state_subregion)
 from src.dashboard_charts import DEFAULT_CHARTS, available_charts, chart_data, draw_chart, valid_salary
-from src.matching import TextMatcher
+from src.matching_index import load_matching_resources
 from src.recommendation import rank_job_categories, score_jobs
 
 from src.industry_groups import LOOKUP
@@ -88,12 +88,6 @@ def load_jobs() -> tuple[pd.DataFrame, str]:
                 jobs["skill_labels"] = jobs["description"].fillna("").map(extract_skills)
         return jobs, ("Full local cleaned dataset" if path.suffix == ".parquet" else "Demonstration sample")
     raise FileNotFoundError("No suitable job data found in data/processed or data/sample.")
-
-
-@st.cache_resource(show_spinner="Preparing matching model...")
-def get_matcher(_jobs: pd.DataFrame, source: str) -> TextMatcher:
-    """Reuse the same fitted DataFrame for all candidate scoring operations."""
-    return TextMatcher().fit(_jobs)
 
 
 def theme_style(name: str) -> tuple[str, str]:
@@ -411,10 +405,11 @@ def parse_resume(filename: str, file_bytes: bytes) -> str:
     raise ValueError("Unsupported resume format. Use PDF or DOCX.")
 
 
-def matching_page(jobs: pd.DataFrame, source: str, accent: str) -> None:
+def matching_page(jobs: pd.DataFrame, source: str, accent: str, matcher) -> None:
     """Render resume parsing, candidate editing, and explainable job recommendations."""
     st.title("Resume Matching")
     st.caption("Discover relevant historical job postings and inspect the evidence behind each recommendation.")
+    st.caption(f"Job pool: {source} · {len(jobs):,} historical postings")
     col_upload, col_profile = st.columns([1, 1.5])
     with col_upload:
         with st.container(border=True):
@@ -475,7 +470,6 @@ def matching_page(jobs: pd.DataFrame, source: str, accent: str) -> None:
         return
     candidate = {"candidate_id": "web_user", "skills": skills,
                  "education": education.strip(), "experience": experience.strip()}
-    matcher = get_matcher(jobs, source)
     scored = score_jobs(candidate, jobs, matcher=matcher, skills_column="skill_labels", text_weight=0.5)
     ranking_method = {"Hybrid": "hybrid_score", "TF-IDF": "text_score", "Skill-only": "skill_score"}[method]
     displayed = subset(scored, "job_function", target)
@@ -656,8 +650,11 @@ def main() -> None:
     def matching_view():
         """Load the matching dataset and render the recommendation interface."""
         try:
-            jobs, source = load_jobs()
-            matching_page(jobs, source, accent)
+            matcher, source, fallback_reason = load_matching_resources(
+                mode=os.getenv("JOBSCOPE_MATCHING_MODE", "auto").lower())
+            if fallback_reason:
+                st.warning(f"{fallback_reason} Displaying demonstration sample.")
+            matching_page(matcher.jobs, source, accent, matcher)
 
         except Exception as exc:
             st.error(
