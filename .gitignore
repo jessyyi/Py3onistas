@@ -10,3 +10,10 @@ data/processed/*
 !data/raw/.gitkeep
 !data/processed/.gitkeep
 .virtual_documents/
+
+# Offline matching resources are delivered separately, never ordinary Git blobs.
+data/app/*
+!data/app/market_jobs.parquet
+!data/app/market_metadata.json
+.pytest_cache/
+data/releases/

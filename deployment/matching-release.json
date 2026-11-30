@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "repository": "jessyyi/Py3onistas",
+  "release_tag": "matching-2024-v1",
+  "assets": {
+    "market_jobs.parquet": "78c1f7900009d8daa5d13c93ec6a5c45f9d819f613bb808eeb26c8ada435abf0",
+    "market_metadata.json": "bff62daf8410ed0e3dfdc36d8251b0d55e1ebae0fc40786b422c85877afcde9d",
+    "matching_jobs.parquet": "78c1f7900009d8daa5d13c93ec6a5c45f9d819f613bb808eeb26c8ada435abf0",
+    "matching_job_ids.npy": "15afaaec7384b0d9dbabb98bd1c2c61a1e66a62d11590d8c14ce0d25b303b5ab",
+    "matching_metadata.json": "b457a049261aab5e54b8b63710bf05bc50c34a7f1f387ebae843f15fb1a81597",
+    "optimized_matching_metadata.json": "f35df10098b6ff29f1d290cfb388114af15c38da15ff581cc0c4b8d9d1e51a8c",
+    "tfidf_vectorizer.joblib": "7714a8f8dcb7584b1192668d3f18b8b8453c7288c194e2c8949442636906f03f",
+    "tfidf_matrix_float32.npz": "c0467183ae29d1c77a83b17e88e6bd300b96d183699654f631178cfd46685292"
+  }
+}

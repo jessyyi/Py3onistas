@@ -1,3 +1,4 @@
+-c deployment/matching-constraints.txt
 numpy
 pandas
 scipy
