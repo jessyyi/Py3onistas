@@ -4,8 +4,10 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
+from functools import lru_cache
 import subprocess
 import tempfile
+from urllib.request import urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -21,6 +23,40 @@ def verify_assets(directory, manifest):
                 digest.update(chunk)
         if digest.hexdigest() != expected:
             raise ValueError(f"Checksum mismatch: {name}")
+
+
+@lru_cache(maxsize=1)
+def install_public_release(destination):
+    """Fetch a public approved release with only standard-library networking."""
+    manifest = json.loads((ROOT / "deployment/matching-release.json").read_text())
+    if manifest["schema_version"] != 1 or manifest["repository"] != "jessyyi/Py3onistas":
+        raise ValueError("Unsupported release manifest.")
+    destination = destination.resolve()
+    if destination.exists():
+        verify_assets(destination, manifest)
+        return destination
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=destination.parent) as temporary:
+        staging = Path(temporary) / "bundle"
+        staging.mkdir()
+        for name in manifest["assets"]:
+            url = (f"https://github.com/{manifest['repository']}/releases/download/"
+                   f"{manifest['release_tag']}/{name}")
+            with urlopen(url, timeout=120) as response, (staging / name).open("wb") as output:
+                for chunk in iter(lambda: response.read(1024 * 1024), b""):
+                    output.write(chunk)
+        verify_assets(staging, manifest)
+        staging.rename(destination)
+    return destination
+
+
+@lru_cache(maxsize=1)
+def try_install_public_release(destination):
+    """Remember a failed startup attempt so reruns use sample mode promptly."""
+    try:
+        return install_public_release(destination), None
+    except Exception as exc:
+        return None, str(exc)
 
 
 def install(destination):

@@ -159,3 +159,100 @@ selecting Find Matching Jobs. To roll back an approved release, point
 `JOBSCOPE_MATCHING_DIR` at the previous verified immutable bundle and restart.
 The Release tag in the manifest is proposed; artifact publication depends on
 redistribution permission and review.
+
+## Streamlit Community Cloud feasibility (November 29, 2026)
+
+Community Cloud deploys a GitHub branch and Python entrypoint, installs the root
+`requirements.txt`, and lets the deployer select Python in Advanced settings. Select
+**Python 3.12**. The requirements now include `-c deployment/matching-constraints.txt`,
+so Cloud installs the exact NumPy, pandas, SciPy, scikit-learn and joblib versions
+recorded in the matching metadata. `python -m pip check` in the local development
+environment reports an unrelated installed `thinc`/NumPy conflict; a clean Cloud
+installation should be checked in its build logs. Cloud may use uv before pip for
+requirements, so inspect the resolved versions in those logs. No `packages.txt` is
+needed for the Python public-release path.
+
+The existing `gh` installer is suitable for a separately provisioned host with the
+GitHub CLI and authentication. It is **not** a reliable Community Cloud startup
+step: Cloud's documented build flow installs Python and apt dependencies and runs
+the selected Streamlit entrypoint; it provides no documented arbitrary prestart
+command. `gh` is not declared as an apt dependency. The Cloud entrypoint
+`streamlit_cloud.py` instead uses Python's standard library to fetch the eight
+assets from a **public, approved** project Release, verifies every asset against the
+checked-in manifest, and atomically promotes the bundle. It sets
+`JOBSCOPE_MATCHING_DIR` before loading `app.py`. Provisioning runs only when
+`JOBSCOPE_CLOUD_FULL=1`; without that setting it explicitly selects sample matching.
+If provisioning fails, it logs the reason and selects sample matching. The successful
+install is cached within the process and the immutable directory is reverified on a
+cold restart. It does not load the model until the app's validation has completed.
+The public downloader is not a private-release client; a private release requires
+an approved authenticated delivery mechanism, and credentials must be Cloud secrets.
+
+The committed `data/app/market_jobs.parquet` and `market_metadata.json` serve Market
+Explorer from the repository on Cloud. Their market checksum is checked on load.
+The full matching bundle has matching copies of those files, checked against its own
+metadata and the reviewed manifest. They do not need to be copied into `data/app`.
+Market Explorer and Job Matching therefore have independent paths and explicit data
+source labels. Matching sample mode does **not** force Market Explorer into sample
+mode; the committed compact market remains its full historical source.
+
+### Exact deployment procedure
+
+1. **Before any public deployment:** confirm the Kaggle/LinkedIn dataset license and
+   terms permit redistribution of the already tracked 3.55 MiB compact market
+   parquet and the eight proposed derived Release assets. The compact market is
+   already in the public branch history; do not assume that its small size makes it
+   redistributable. If permission cannot be confirmed, do not deploy this public
+   branch or publish the matching Release. Prepare a separate permission-cleared
+   sample-only branch or a private controlled deployment after review.
+2. After permission and review, publish only the eight hashes in
+   `deployment/matching-release.json` to the immutable tag it names. This step is
+   **not done**. The original float64 matrix and raw data stay local.
+3. Push the reviewed branch only when authorized. In Community Cloud, create an app
+   from `jessyyi/Py3onistas`, branch `jessy-nlp`, entrypoint `streamlit_cloud.py`.
+   Select Python 3.12 in Advanced settings. For the approved full bundle, set the
+   environment variable `JOBSCOPE_CLOUD_FULL=1` in Cloud secrets/settings. Without
+   it, Job Matching uses the demonstration sample. Keep secrets out of Git.
+4. Check build logs for dependency versions. Open Market Explorer and confirm the
+   full historical label and 119,055 rows; open Job Matching and confirm the full
+   pool label, submit a profile, and inspect recommendations and Career Fit Analysis.
+   On a failed artifact fetch, Job Matching must say Demonstration sample. Reboot
+   the app and check that the immutable bundle is reverified.
+
+For a local rehearsal of the Cloud entrypoint with sample matching:
+
+```sh
+python -m pip install -r requirements.txt
+python -m streamlit run streamlit_cloud.py
+```
+
+For local full matching without a Release, use `python -m streamlit run app.py` with
+the already validated local `data/app` artifacts. To roll back an approved Cloud
+Release, restore the previous reviewed manifest (tag and hashes), redeploy/reboot,
+and verify the pool label and checksums. Rolling back the app code follows the
+normal Community Cloud Git branch deploy workflow. Never reuse a Release tag with
+changed bytes.
+
+### Memory and capacity
+
+A local Python 3.12 process using `psutil` measured resident memory at 191.9 MiB
+after imports, 516.4 MiB after Market Explorer data load, 687.6 MiB after the
+validated index load, 775.5 MiB after scoring all 119,055 jobs, 787.0 MiB after
+career ranking, and 792.3 MiB after Career Fit Analysis. This is an observed
+single-process checkpoint maximum, **not** a guaranteed transient or concurrent
+user peak. The matrix itself is about 216.79 MiB in sparse arrays. Community Cloud
+currently documents an approximate 690 MiB minimum and 2.7 GiB maximum memory
+allocation; the lower end is below the observed working set. Full mode therefore
+requires a live Cloud memory and latency test. Multiple sessions, chart rendering,
+cache copies, downloading, and decompression can raise the peak. Use the explicit
+sample matching mode for a reliable demonstration if the app approaches its limit.
+
+Final local test suite: **162 passed, 0 failed**. The tests cover full/sample
+matching, artifact validation, Career Fit Analysis, and Resume Studio extraction.
+A local browser check pasted a complete synthetic resume, verified the populated
+editor and expanded preview, downloaded and opened a 36,900-byte valid DOCX, and
+confirmed that its name, contact details, summary, education, experience, projects,
+and skills matched the supplied text. Editing the summary changed both preview and
+a second DOCX; importing a different resume cleared the previous candidate fields.
+Cloud deployment and public Release delivery remain untested because the Release is
+unpublished.
