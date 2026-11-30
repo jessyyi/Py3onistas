@@ -70,8 +70,8 @@ def agreement_figure(df):
     cols = ["score_jessy", "score_aileen", "score_damir"]
     if not all(c in df.columns for c in cols):
         raise ValueError("Missing annotator scores")
-    pairs = [("Jessy (AI-assisted)", "Aileen", cols[0], cols[1]),
-             ("Jessy (AI-assisted)", "Damir", cols[0], cols[2]),
+    pairs = [("Jessy", "Aileen", cols[0], cols[1]),
+             ("Jessy", "Damir", cols[0], cols[2]),
              ("Aileen", "Damir", cols[1], cols[2])]
     agreement, kappa = [], []
     for a, b, a_col, b_col in pairs:
@@ -92,12 +92,12 @@ def agreement_figure(df):
     ax.set_xlim(0, 1.1)
     ax.set_xlabel("Agreement statistic (0–1)")
     ax.set_title("JobScope | Annotation agreement", fontsize=15, weight="bold", pad=14)
-    ax.legend(loc="lower right", frameon=False)
+    ax.legend(loc="center left", bbox_to_anchor=(1.01, .5), frameon=False)
     ax.grid(axis="x", alpha=.15)
     ax.set_axisbelow(True)
-    fig.text(.11, .02, "45 identical candidate-job pairs | Jessy reviewed AI-suggested labels; not independent blind annotation",
+    fig.text(.11, .02, "45 identical pairs | All three reviewed AI-suggested labels; not independent blind annotation",
              fontsize=9, color="#4B5563")
-    fig.tight_layout(rect=[0, .04, 1, 1])
+    fig.tight_layout(rect=[0, .04, .83, 1])
     save(fig, "annotation_agreement.png")
 
 
