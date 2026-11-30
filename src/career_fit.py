@@ -16,7 +16,7 @@ def analyze_career_fit(candidate, scored, paths, *, preferred="All", source="Dem
     skills = sorted({s.strip() for s in candidate.get("skills", []) if s.strip()}, key=str.casefold)
     confirmed = {s.casefold() for s in skills}
     categories = []
-    demand = Counter()
+    unique_relevant = {}
     matched_across = defaultdict(set)
     for row in paths.loc[paths["category_score"] > 0].head(5).itertuples(index=False):
         category = str(row.category)
@@ -24,8 +24,9 @@ def analyze_career_fit(candidate, scored, paths, *, preferred="All", source="Dem
         relevant = scored.loc[mask & scored["text_score"].gt(0)].sort_values(
             ["text_score", "job_id"], ascending=[False, True]).head(5)
         observed = Counter(skill for value in relevant.get("skill_labels", []) for skill in _labels(value))
-        for skill, count in observed.items():
-            demand[skill] += count
+        for job_id, labels in zip(relevant["job_id"], relevant["skill_labels"]):
+            unique_relevant.setdefault(job_id, labels)
+        for skill in observed:
             if skill in confirmed:
                 matched_across[skill].add(category)
         aligned = sorted(confirmed & observed.keys())
@@ -36,6 +37,7 @@ def analyze_career_fit(candidate, scored, paths, *, preferred="All", source="Dem
         categories.append({"category": category, "score": float(row.category_score),
                            "titles": titles, "matched": aligned, "gaps": gaps[:5],
                            "explanation": explanation, "jobs_used": len(relevant)})
+    demand = Counter(skill for labels in unique_relevant.values() for skill in _labels(labels))
     aligned = sorted((skill for skill in demand if skill in confirmed), key=lambda skill: (-demand[skill], skill))
     unverified = sorted((skill for skill in demand if skill not in confirmed), key=lambda skill: (-demand[skill], skill))
     transferable = sorted((skill for skill, groups in matched_across.items() if len(groups) > 1),

@@ -517,7 +517,11 @@ def matching_page(jobs: pd.DataFrame, source: str, accent: str, matcher) -> None
     analysis = analyze_career_fit(candidate, scored, paths, preferred=target, source=source)
     st.subheader("Your Career Fit Analysis")
     st.caption(f"Based on {source.lower()} postings; scores show model similarity, not hiring probability or current vacancies.")
-    with st.expander("Candidate profile summary", expanded=True):
+    st.markdown("**Candidate overview**")
+    st.write("**Education:**", analysis["education"].splitlines()[0] if analysis["education"] else "Not documented")
+    st.write("**Experience:**", analysis["experience"].splitlines()[0] if analysis["experience"] else "Not documented")
+    st.write("**Confirmed matching skills:**", ", ".join(analysis["skills"][:8]) or "None confirmed")
+    with st.expander("Full confirmed profile"):
         st.write("**Education and major:**", analysis["education"] or "Not documented in the confirmed profile")
         st.write("**Documented experience:**", analysis["experience"] or "Not documented in the confirmed profile")
         st.write("**Confirmed skills:**", ", ".join(analysis["skills"]) or "None confirmed")
@@ -618,7 +622,7 @@ def resume_studio_page() -> None:
                 st.warning("Please upload a text-based resume or paste text.")
             else:
                 evidence = extract_profile_evidence(raw)
-                skills_found = ", ".join(extract_skills(raw))
+                skills_found = "\n".join(evidence["skills_lines"]) or ", ".join(extract_skills(raw))
                 fields_found = {
                     "name": evidence["name"], "email": evidence["email"],
                     "phone": evidence["phone"], "location": evidence["location"],
@@ -671,7 +675,8 @@ def resume_studio_page() -> None:
                 save_widgets(st.session_state)
                 st.session_state["studio_matching_text"] = composed
                 st.session_state["jobscope_matching_transfer"] = {
-                    "skills": skills, "education": education, "experience": experience,
+                    "skills": ", ".join(extract_skills(skills)),
+                    "education": education, "experience": experience,
                 }
                 st.session_state.pop("resume_matching_fingerprint", None)
                 target_page = st.session_state.get("jobscope_matching_page")

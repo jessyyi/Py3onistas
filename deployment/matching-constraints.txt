@@ -4,3 +4,4 @@ pandas==2.2.3
 scipy==1.13.1
 scikit-learn==1.4.2
 joblib==1.4.2
+pyarrow==25.0.1

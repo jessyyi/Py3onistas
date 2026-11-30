@@ -142,6 +142,19 @@ means, not hiring probabilities. Missing education, experience or skills remain
 unknown, not disqualifying. Category labels are historical posting labels, not claims
 about a candidate's professional background. If text similarity is zero for every
 category, no career path is recommended. No new NLP processing or matching fit occurs.
+The skill-demand chart counts unique job IDs across the recommended categories, so a
+posting with several category labels contributes once per detected skill. Resume
+Studio preserves the wording of explicitly listed skills, including terms outside
+the matching dictionary; only detected dictionary skills transfer into matching.
+
+Resume Studio does not import awards, certifications, publications, leadership,
+activities, or research into dedicated editor fields or the DOCX. Those headings
+serve as section boundaries during parsing. Scanned PDFs need OCR or pasted text,
+and DOCX content in tables, headers, or text boxes is not extracted. Parsed names,
+locations, dates, degrees, and roles still require user review. Dictionary coverage,
+historical sampling, and the human evaluation limits documented elsewhere in this
+repository remain unchanged. Public full matching remains gated on redistribution
+clearance for the posting-derived artifacts and a live Cloud memory and latency test.
 
 ## Submission review
 
@@ -165,9 +178,10 @@ redistribution permission and review.
 Community Cloud deploys a GitHub branch and Python entrypoint, installs the root
 `requirements.txt`, and lets the deployer select Python in Advanced settings. Select
 **Python 3.12**. The requirements now include `-c deployment/matching-constraints.txt`,
-so Cloud installs the exact NumPy, pandas, SciPy, scikit-learn and joblib versions
-recorded in the matching metadata. `python -m pip check` in the local development
-environment reports an unrelated installed `thinc`/NumPy conflict; a clean Cloud
+so Cloud installs the index-compatible NumPy, pandas, SciPy, scikit-learn, and joblib
+versions, plus a PyArrow version compatible with the pinned NumPy. The local
+development environment's `python -m pip check` reports an unrelated installed
+`thinc`/NumPy conflict; a clean Cloud
 installation should be checked in its build logs. Cloud may use uv before pip for
 requirements, so inspect the resolved versions in those logs. No `packages.txt` is
 needed for the Python public-release path.
@@ -247,7 +261,7 @@ requires a live Cloud memory and latency test. Multiple sessions, chart renderin
 cache copies, downloading, and decompression can raise the peak. Use the explicit
 sample matching mode for a reliable demonstration if the app approaches its limit.
 
-Final local test suite: **164 passed, 0 failed**. The tests cover full/sample
+Final local test suite: **168 passed, 0 failed**. The tests cover full/sample
 matching, artifact validation, Career Fit Analysis, Resume Studio extraction,
 and cross-page draft preservation.
 A local browser check pasted a complete synthetic resume, verified the populated

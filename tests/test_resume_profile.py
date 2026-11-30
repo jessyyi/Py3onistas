@@ -12,6 +12,13 @@ def test_explicit_sections_are_preserved():
     assert result["education_found"] and result["experience_found"]
 
 
+def test_explicit_skills_keep_original_terms_and_order():
+    text = "Alex Chen\nSKILLS\nPython, Snowflake, dbt\n- SQL\nCERTIFICATIONS\nExample certificate"
+    result = extract_profile_evidence(text)
+    assert result["skills_lines"] == ["Python, Snowflake, dbt", "- SQL"]
+    assert "Example certificate" not in result["skills_lines"]
+
+
 def test_fallback_does_not_fabricate_history():
     result = extract_profile_evidence("A student interested in data visualization.")
     assert not result["education_found"]
@@ -81,7 +88,7 @@ def test_realistic_name_headers_and_contract():
         "SKILLS\nPython": "", "PROFESSIONAL SUMMARY\nData analyst with reporting experience.": "",
         "Senior Data Analyst\nAcme Corporation": "",
     }
-    required = {"name", "email", "phone", "location", "links", "summary",
+    required = {"name", "email", "phone", "location", "links", "summary", "skills_lines",
                 "education_lines", "experience_lines", "project_lines",
                 "education_summary", "experience_summary", "education_found", "experience_found"}
     for header, expected in cases.items():

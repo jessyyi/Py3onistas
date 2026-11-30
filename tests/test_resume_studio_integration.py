@@ -93,3 +93,37 @@ def test_unrecognized_input_has_no_success_and_clears_previous_draft():
     assert runner.text_input(key="studio_name").value == ""
     assert not runner.success
     assert any("No recognizable resume details" in item.value for item in runner.warning)
+
+
+def test_studio_preserves_explicit_skills_and_transfers_detected_subset():
+    from io import BytesIO
+    from docx import Document
+    from src.resume_studio import build_resume_docx
+
+    runner = AppTest.from_string("from app import resume_studio_page\nresume_studio_page()").run()
+    runner.text_area(key="studio_paste").set_value(
+        "Alex Chen\nSUMMARY\nAnalyst.\nSKILLS\nPython, Snowflake, dbt\n- SQL")
+    runner.button(key="extract_resume").click().run()
+    assert not runner.exception
+    original = "Python, Snowflake, dbt\n- SQL"
+    assert runner.text_area(key="studio_skills").value == original
+    assert runner.session_state["jobscope_resume_draft"]["skills"] == original
+    document = Document(BytesIO(build_resume_docx({"name": "Alex Chen", "skills": original})))
+    exported = "\n".join(paragraph.text for paragraph in document.paragraphs)
+    assert "Snowflake" in exported and "dbt" in exported
+    next(button for button in runner.button
+         if button.label == "Match Jobs with Updated Resume").click().run()
+    assert not runner.exception
+    transferred = runner.session_state["jobscope_matching_transfer"]["skills"]
+    assert "Python" in transferred and "SQL" in transferred
+    assert "Snowflake" not in transferred and "dbt" not in transferred
+
+
+def test_studio_keeps_detected_skills_without_explicit_section():
+    runner = AppTest.from_string("from app import resume_studio_page\nresume_studio_page()").run()
+    runner.text_area(key="studio_paste").set_value(
+        "Alex Chen\nEXPERIENCE\nData Analyst using Python and SQL at Example Co")
+    runner.button(key="extract_resume").click().run()
+    assert not runner.exception
+    assert "Python" in runner.text_area(key="studio_skills").value
+    assert "SQL" in runner.text_area(key="studio_skills").value

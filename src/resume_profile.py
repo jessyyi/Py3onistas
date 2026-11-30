@@ -167,6 +167,7 @@ def extract_profile_evidence(text: str) -> dict[str, object]:
         "education_lines": education,
         "experience_lines": experience,
         "project_lines": _unique(sections["projects"], 8),
+        "skills_lines": _unique(sections["skills"], len(sections["skills"])),
         "education_summary": " · ".join(education[:2]) if education else "Not clearly identified — confirm manually",
         "experience_summary": " · ".join(experience[:2]) if experience else "Not clearly identified — confirm manually",
         "education_found": bool(education),
