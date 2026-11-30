@@ -194,11 +194,29 @@ class _SinglePostingMatcher:
     """Adapt one aligned sparse row to the same scoring API used by ranking."""
 
     def __init__(self, matcher, position):
+        """Retain a matcher and select one posting without refitting its model.
+
+        Args:
+            matcher: Fitted matcher exposing jobs and score_row.
+            position: Integer row position shared by jobs and the job vectors.
+
+        Raises:
+            IndexError: If position is outside the job table.
+        """
         self.matcher = matcher
         self.position = position
         self.jobs = matcher.jobs.iloc[[position]]
 
     def score(self, candidate):
+        """Delegate candidate scoring to the selected row without caching results.
+
+        Args:
+            candidate: Declared profile fields accepted by matcher.score_row.
+
+        Returns:
+            A one-element NumPy array containing the posting's text score,
+            computed with the underlying matcher's existing scoring method.
+        """
         return np.array([self.matcher.score_row(candidate, self.position)])
 
 
