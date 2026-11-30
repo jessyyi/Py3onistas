@@ -10,7 +10,7 @@ def test_studio_repeated_pasted_imports():
         "ALEX CHEN | New York, NY | alex@example.com | 212-555-1234 | linkedin.com/in/alex\n"
         "PROFESSIONAL SUMMARY\nOriginal analyst summary.\nEDUCATION\nMS Data Science\n"
         "EXPERIENCE\nData Analyst at Acme\nPROJECTS\nReporting dashboard\nSKILLS\nPython")
-    app.button[0].click().run()
+    app.button(key="extract_resume").click().run()
     assert not app.exception
     assert app.text_input(key="studio_name").value == "ALEX CHEN"
     assert app.text_input(key="studio_email").value == "alex@example.com"
@@ -20,7 +20,7 @@ def test_studio_repeated_pasted_imports():
     assert app.text_area(key="studio_summary").value == "Original analyst summary."
     assert "MS Data Science" in app.text_area(key="studio_education").value
     app.text_area(key="studio_paste").set_value("Experience\nEngineer at Other Co")
-    app.button[0].click().run()
+    app.button(key="extract_resume").click().run()
     assert not app.exception
     for key in ("studio_name", "studio_email", "studio_phone", "studio_location", "studio_links"):
         assert app.text_input(key=key).value == ""
@@ -52,7 +52,7 @@ def test_complete_resume_preview_and_export_follow_edits(monkeypatch):
     runner = AppTest.from_string("from app import resume_studio_page\nresume_studio_page()")
     runner.run()
     runner.text_area(key="studio_paste").set_value(resume)
-    runner.button[0].click().run()
+    runner.button(key="extract_resume").click().run()
     assert not runner.exception
     assert runner.text_area(key="studio_paste").value == resume
     expected_inputs = {"studio_name": "ALEX CHEN", "studio_email": "alex@example.com",
@@ -86,10 +86,10 @@ def test_complete_resume_preview_and_export_follow_edits(monkeypatch):
 def test_unrecognized_input_has_no_success_and_clears_previous_draft():
     runner = AppTest.from_string("from app import resume_studio_page\nresume_studio_page()").run()
     runner.text_area(key="studio_paste").set_value("Alex Chen\nSUMMARY\nAnalyst.")
-    runner.button[0].click().run()
+    runner.button(key="extract_resume").click().run()
     assert runner.text_input(key="studio_name").value == "Alex Chen"
     runner.text_area(key="studio_paste").set_value("???")
-    runner.button[0].click().run()
+    runner.button(key="extract_resume").click().run()
     assert runner.text_input(key="studio_name").value == ""
     assert not runner.success
     assert any("No recognizable resume details" in item.value for item in runner.warning)

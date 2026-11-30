@@ -18,6 +18,8 @@ from pypdf import PdfReader
 from src.feature_extraction import extract_skills
 from src.resume_profile import extract_profile_evidence
 from src.resume_studio import build_resume_docx, TEMPLATES
+from src.resume_draft import (restore_widgets,
+                              save_widgets, import_fields, merge_matching_profile, clear_draft)
 from src.market_filters import (REGION_SUBREGIONS, filter_labels, filter_location, group_counts, group_name, label_counts, labels, sorted_states, state_region, state_subregion)
 from src.dashboard_charts import DEFAULT_CHARTS, available_charts, chart_data, draw_chart, valid_salary
 from src.matching_index import load_matching_resources
@@ -410,7 +412,22 @@ def matching_page(jobs: pd.DataFrame, source: str, accent: str, matcher) -> None
     """Render resume parsing, candidate editing, and explainable job recommendations."""
     st.title("Resume Matching")
     st.caption("Discover relevant historical job postings and inspect the evidence behind each recommendation.")
-    st.caption(f"Job pool: {source} · {len(jobs):,} historical postings")
+    st.caption(f"Job pool: {source} · {len(jobs):,} postings")
+    saved_profile = st.session_state.get("jobscope_matching_profile", {})
+    for field in ("skills", "education", "experience"):
+        st.session_state.setdefault(f"resume_matching_{field}", saved_profile.get(field, ""))
+    if st.button("Refine My Resume"):
+        profile = {
+            "skills": st.session_state.get("resume_matching_skills", ""),
+            "education": st.session_state.get("resume_matching_education", ""),
+            "experience": st.session_state.get("resume_matching_experience", ""),
+        }
+        merge_matching_profile(st.session_state, profile)
+        target_page = st.session_state.get("jobscope_studio_page")
+        if target_page is not None:
+            st.switch_page(target_page)
+        else:
+            st.info("Open Resume Studio to refine your session draft.")
     col_upload, col_profile = st.columns([1, 1.5])
     with col_upload:
         with st.container(border=True):
@@ -431,9 +448,20 @@ def matching_page(jobs: pd.DataFrame, source: str, accent: str, matcher) -> None
     with col_profile:
         with st.container(border=True):
             st.subheader("Candidate Profile")
+            transferred = st.session_state.pop("jobscope_matching_transfer", None)
+            if transferred:
+                st.session_state["jobscope_matching_profile"] = transferred.copy()
+                for field in ("skills", "education", "experience"):
+                    st.session_state[f"resume_matching_{field}"] = transferred[field]
+                st.session_state["studio_matching_text"] = "\n".join(
+                    f"{field.title()}\n{transferred[field]}" for field in
+                    ("education", "experience", "skills") if transferred[field])
+                st.session_state["resume_matching_fingerprint"] = hashlib.sha256(
+                    st.session_state["studio_matching_text"].encode("utf-8")
+                ).hexdigest()
             if not resume and st.session_state.get("studio_matching_text"):
                 resume = st.session_state["studio_matching_text"]
-            if resume:
+            if resume and not transferred:
                 fingerprint = hashlib.sha256(resume.encode("utf-8")).hexdigest()
                 if st.session_state.get("resume_matching_fingerprint") != fingerprint:
                     evidence = extract_profile_evidence(resume)
@@ -448,6 +476,8 @@ def matching_page(jobs: pd.DataFrame, source: str, accent: str, matcher) -> None
                 st.markdown("**Education:** " + str(evidence_preview["education_summary"]))
                 st.markdown("**Experience:** " + str(evidence_preview["experience_summary"]))
                 st.caption("Dates, school names, roles and eligibility are not independently validated.")
+            if st.session_state.get("studio_matching_text"):
+                st.caption("Using the edited Resume Studio profile for this session.")
             skills_input = st.text_area(
                 "Confirmed Skills (editable)", key="resume_matching_skills", height=82,
                 help="Review detected skills and correct them before matching.")
@@ -457,12 +487,15 @@ def matching_page(jobs: pd.DataFrame, source: str, accent: str, matcher) -> None
             experience = st.text_area(
                 "Experience — extracted / editable", key="resume_matching_experience", height=105,
                 help="Confirm roles and dates yourself; no employer or seniority verification is performed.")
+    st.session_state["jobscope_matching_profile"] = {
+        "skills": skills_input, "education": education, "experience": experience,
+    }
     settings_a, settings_b, settings_c = st.columns(3)
     method = settings_a.selectbox("Ranking Method", ["Hybrid", "TF-IDF", "Skill-only"])
     top_k = settings_b.selectbox("Top Jobs", [5, 10, 20])
     target = settings_c.selectbox("Preferred Job Function", ["All"] + label_options(jobs, "job_function"))
     st.caption("Scores are model relevance signals, not hiring probabilities or verified qualification assessments.")
-    if not st.button("Find Matching Jobs", type="primary", use_container_width=True):
+    if not st.button("Find Matching Jobs", key="find_matching_jobs", type="primary", use_container_width=True):
         st.info("Upload or paste a resume, confirm your skills, and select Find Matching Jobs.")
         return
     skills = list(dict.fromkeys(s.strip() for s in skills_input.split(",") if s.strip()))
@@ -483,7 +516,7 @@ def matching_page(jobs: pd.DataFrame, source: str, accent: str, matcher) -> None
              if not links.empty else pd.DataFrame(columns=["category", "category_score"]))
     analysis = analyze_career_fit(candidate, scored, paths, preferred=target, source=source)
     st.subheader("Your Career Fit Analysis")
-    st.caption(f"Based on {source.lower()} historical postings; scores show model similarity, not hiring probability or current vacancies.")
+    st.caption(f"Based on {source.lower()} postings; scores show model similarity, not hiring probability or current vacancies.")
     with st.expander("Candidate profile summary", expanded=True):
         st.write("**Education and major:**", analysis["education"] or "Not documented in the confirmed profile")
         st.write("**Documented experience:**", analysis["experience"] or "Not documented in the confirmed profile")
@@ -560,13 +593,17 @@ def matching_page(jobs: pd.DataFrame, source: str, accent: str, matcher) -> None
 def resume_studio_page() -> None:
     """Private in-session resume editor and editable DOCX generator."""
     st.title("Resume Studio")
+    restore_widgets(st.session_state)
     st.caption("Build a clean, single-column resume from confirmed information. No account or server-side resume storage is configured.")
     left, right = st.columns([1.1, 1.3])
     with left:
         st.subheader("Import & Organize")
+        if st.button("Start New Resume"):
+            clear_draft(st.session_state)
+            st.rerun()
         source = st.file_uploader("Import PDF / DOCX", type=["pdf", "docx"], key="studio_upload")
         pasted = st.text_area("Or paste existing resume text", height=100, key="studio_paste")
-        if st.button("Extract from Resume", use_container_width=True):
+        if st.button("Extract from Resume", key="extract_resume", use_container_width=True):
             raw = pasted.strip()
             if not raw and source:
                 if source.size > 10 * 1024 * 1024:
@@ -592,35 +629,37 @@ def resume_studio_page() -> None:
                     "projects": "\n".join(evidence["project_lines"]),
                     "skills": skills_found,
                 }
-                for field, value in fields_found.items():
-                    st.session_state[f"studio_{field}"] = value
+                import_fields(st.session_state, fields_found)
                 st.session_state["studio_matching_text"] = raw
                 st.session_state["studio_draft_ready"] = any(fields_found.values())
                 if st.session_state["studio_draft_ready"]:
                     st.success("Draft populated in Edit Your Resume. Review the preview and download the DOCX below.")
                 else:
                     st.warning("No recognizable resume details were found. Paste more complete text or edit the fields manually.")
-        template = st.selectbox("Resume Layout", list(TEMPLATES), key="studio_template")
+        template = st.selectbox("Resume Layout", list(TEMPLATES), key="studio_template", on_change=save_widgets, args=(st.session_state,))
         st.caption("Technical Classic: compact tech resume · Editorial Modern: refined hierarchy · Research Minimal: academic-friendly layout")
         st.info("Imported formatting, dates and roles may be incomplete. The editor never invents experience or achievements.")
     with right:
         st.subheader("Edit Your Resume")
         c1,c2 = st.columns(2)
-        name = c1.text_input("Full Name", key="studio_name")
-        email = c2.text_input("Email", key="studio_email")
-        location = c1.text_input("Location", key="studio_location")
-        phone = c1.text_input("Phone Number", key="studio_phone")
-        links = c2.text_input("LinkedIn / Portfolio", key="studio_links")
-        summary = st.text_area("Professional Summary", height=75, key="studio_summary")
-        education = st.text_area("Education", height=100, key="studio_education")
-        experience = st.text_area("Experience (one entry per line, bullets with '- ')", height=155, key="studio_experience")
-        projects = st.text_area("Projects", height=110, key="studio_projects")
-        skills = st.text_area("Skills", height=75, key="studio_skills")
+        name = c1.text_input("Full Name", key="studio_name", on_change=save_widgets, args=(st.session_state,))
+        email = c2.text_input("Email", key="studio_email", on_change=save_widgets, args=(st.session_state,))
+        location = c1.text_input("Location", key="studio_location", on_change=save_widgets, args=(st.session_state,))
+        phone = c1.text_input("Phone Number", key="studio_phone", on_change=save_widgets, args=(st.session_state,))
+        links = c2.text_input("LinkedIn / Portfolio", key="studio_links", on_change=save_widgets, args=(st.session_state,))
+        summary = st.text_area("Professional Summary", height=75, key="studio_summary", on_change=save_widgets, args=(st.session_state,))
+        education = st.text_area("Education", height=100, key="studio_education", on_change=save_widgets, args=(st.session_state,))
+        experience = st.text_area("Experience (one entry per line, bullets with '- ')", height=155, key="studio_experience", on_change=save_widgets, args=(st.session_state,))
+        projects = st.text_area("Projects", height=110, key="studio_projects", on_change=save_widgets, args=(st.session_state,))
+        skills = st.text_area("Skills", height=75, key="studio_skills", on_change=save_widgets, args=(st.session_state,))
         fields = {"name":name, "email":email, "phone":phone, "location":location, "links":links,
                   "summary":summary, "education":education, "experience":experience,
                   "projects":projects, "skills":skills}
+        save_widgets(st.session_state)
+        if any(fields.values()):
+            st.caption("Draft saved for this session")
         export = build_resume_docx(fields, template)
-        if st.button("Use Edited Profile for Job Matching", use_container_width=True):
+        if st.button("Match Jobs with Updated Resume", use_container_width=True):
             composed = "\n".join(
                 f"{label}\n{value.strip()}" for label, value in [
                     ("Education", education), ("Experience", experience),
@@ -629,8 +668,17 @@ def resume_studio_page() -> None:
             if not composed.strip():
                 st.warning("Add some education, experience, project or skill details first.")
             else:
+                save_widgets(st.session_state)
                 st.session_state["studio_matching_text"] = composed
-                st.success("Saved for this session. Open Job Matching in the top navigation.")
+                st.session_state["jobscope_matching_transfer"] = {
+                    "skills": skills, "education": education, "experience": experience,
+                }
+                st.session_state.pop("resume_matching_fingerprint", None)
+                target_page = st.session_state.get("jobscope_matching_page")
+                if target_page is not None:
+                    st.switch_page(target_page)
+                else:
+                    st.success("Edited profile saved for Job Matching.")
         st.download_button("Download Editable DOCX", data=export,
                            file_name="jobscope_resume.docx",
                            mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -706,30 +754,21 @@ def main() -> None:
                 f"Matching data could not be loaded: {exc}"
             )
 
-    nav = st.navigation(
-        [
-            st.Page(
-                market_view,
-                title="Market Explorer",
-                icon=":material/monitoring:",
-                url_path="market",
-                default=True,
-            ),
-            st.Page(
-                matching_view,
-                title="Job Matching",
-                icon=":material/work:",
-                url_path="matching",
-            ),
-            st.Page(
-                resume_studio_page,
-                title="Resume Studio",
-                icon=":material/description:",
-                url_path="studio",
-            ),
-        ],
-        position="top",
+    market_nav_page = st.Page(
+        market_view, title="Market Explorer", icon=":material/monitoring:",
+        url_path="market", default=True,
     )
+    matching_nav_page = st.Page(
+        matching_view, title="Job Matching", icon=":material/work:",
+        url_path="matching",
+    )
+    studio_nav_page = st.Page(
+        resume_studio_page, title="Resume Studio", icon=":material/description:",
+        url_path="studio",
+    )
+    st.session_state["jobscope_matching_page"] = matching_nav_page
+    st.session_state["jobscope_studio_page"] = studio_nav_page
+    nav = st.navigation([market_nav_page, matching_nav_page, studio_nav_page], position="top")
 
     nav.run()
 

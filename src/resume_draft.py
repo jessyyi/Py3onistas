@@ -1,0 +1,69 @@
+"""Per-session resume draft independent of Streamlit widget lifecycle."""
+
+FIELDS = ("name", "email", "phone", "location", "links", "summary",
+          "education", "experience", "projects", "skills")
+DEFAULT_TEMPLATE = "Technical Classic"
+
+
+def empty_draft():
+    """Create an isolated draft with all editable fields."""
+    return {**{field: "" for field in FIELDS}, "template": DEFAULT_TEMPLATE}
+
+
+def current_draft(state):
+    """Return the session's draft, creating it only for this session."""
+    if "jobscope_resume_draft" not in state:
+        state["jobscope_resume_draft"] = empty_draft()
+    return state["jobscope_resume_draft"]
+
+
+def restore_widgets(state):
+    """Restore widgets after Streamlit removes inactive page widget keys."""
+    draft = current_draft(state)
+    for field in (*FIELDS, "template"):
+        state.setdefault(f"studio_{field}", draft[field])
+
+
+def save_widgets(state):
+    """Copy current editor values into the durable session draft."""
+    draft = current_draft(state).copy()
+    for field in (*FIELDS, "template"):
+        key = f"studio_{field}"
+        if key in state:
+            draft[field] = state[key]
+    state["jobscope_resume_draft"] = draft
+    return draft
+
+
+def import_fields(state, fields):
+    """Replace the previous candidate completely after a new import."""
+    draft = empty_draft()
+    draft["template"] = current_draft(state)["template"]
+    for field in FIELDS:
+        draft[field] = fields.get(field, "")
+        state[f"studio_{field}"] = draft[field]
+    state["jobscope_resume_draft"] = draft
+    return draft
+
+
+def merge_matching_profile(state, profile):
+    """Fill only blank draft evidence from the matching page."""
+    draft = current_draft(state).copy()
+    for field in ("skills", "education", "experience"):
+        if not draft[field] and profile.get(field):
+            draft[field] = profile[field]
+    state["jobscope_resume_draft"] = draft
+    return draft
+
+
+def clear_draft(state):
+    """Remove personal draft and matching-transfer state in this session."""
+    state["jobscope_resume_draft"] = empty_draft()
+    for field in (*FIELDS, "template"):
+        state[f"studio_{field}"] = state["jobscope_resume_draft"][field]
+    for key in ("studio_upload", "studio_paste", "studio_matching_text",
+                "studio_draft_ready", "jobscope_matching_transfer",
+                "jobscope_matching_profile",
+                "resume_matching_fingerprint", "resume_matching_skills",
+                "resume_matching_education", "resume_matching_experience"):
+        state.pop(key, None)
