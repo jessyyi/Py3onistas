@@ -38,11 +38,11 @@ Each pair was scored on a three-level relevance scale:
 
 ### Annotation Provenance
 
-Aileen and Damir submitted independent annotations. Jessy's ratings originated from AI-assisted suggestions that were subsequently reviewed and accepted by Jessy.
+All three annotators used AI-assisted initial relevance ratings and subsequently reviewed the suggested labels individually.
 
 The three rating sources were combined using the median relevance score for each candidate–job pair.
 
-This produces a provisional consensus reference for exploratory evaluation. It should not be described as a fully independent three-human blind annotation study.
+This produces a provisional consensus reference for exploratory evaluation, rather than a fully independent, unaided human annotation study.
 
 ## 3. Annotation Reliability
 
@@ -54,7 +54,7 @@ This produces a provisional consensus reference for exploratory evaluation. It s
 
 The three rating sources agreed completely on 31 out of 45 pairs (68.9%).
 
-Aileen and Damir achieved 82.2% exact agreement and a quadratic-weighted Cohen's kappa of 0.816, providing useful preliminary evidence of annotation consistency.
+Aileen and Damir achieved 82.2% exact agreement and a quadratic-weighted Cohen's kappa of 0.816, providing preliminary evidence of consistency among AI-assisted, human-reviewed ratings. Potential shared AI-generated biases and anchoring effects should be considered when interpreting these statistics.
 
 Fourteen candidate–job pairs contained disagreements. All disagreements involved adjacent relevance levels, with no extreme 0-versus-2 conflicts.
 
@@ -130,7 +130,7 @@ The evaluation findings inform several important JobScope features.
 
 **Eligibility Transparency:** The website should distinguish relevance from verified job eligibility, particularly for regulated professions.
 
-**Historical Market Context:** Recommendations should be explicitly labeled as historical 2023–2024 job postings rather than currently available vacancies.
+**Historical Market Context:** Recommendations should be explicitly labeled as historical job postings listed from March 24 to April 20, 2024 rather than currently available vacancies.
 
 These features turn matching scores into information that users can interpret and act upon.
 
@@ -140,7 +140,7 @@ This evaluation has several limitations:
 
 1. The dataset contains only 45 judged candidate–job pairs from three synthetic profiles.
 2. The evaluation pool is partly selected from the models being compared.
-3. Jessy's labels were AI-assisted and subsequently reviewed.
+3. All three annotators used AI-assisted initial ratings followed by individual human review. Shared AI-generated biases and anchoring effects may affect annotation agreement.
 4. The skill dictionary may omit important occupation-specific requirements.
 5. Skill-only rankings can be incomplete when skill evidence is missing.
 6. Mandatory eligibility conditions are not independently verified.
