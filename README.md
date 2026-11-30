@@ -36,3 +36,20 @@ LinkedIn Job Postings (2023–2024), available on Kaggle.
 - Damir: Matching, Recommendation, Integration
 - Aileen: Data Engineering, Market Analytics
 - Jessy: NLP, Feature Extraction, Evaluation
+
+## Website and local demo
+
+The Streamlit website has Market Explorer, Job Matching, and Resume Studio pages.
+Job Matching uses the validated precomputed full index when its eight resources are
+available and compatible; otherwise it labels and uses the demonstration sample.
+After matching, Career Fit Analysis summarizes confirmed profile details and
+historical posting evidence. Matching scores are relevance signals, not hiring
+probabilities or current openings.
+
+```sh
+python -m pip install -r requirements.txt -c deployment/matching-constraints.txt
+python -m streamlit run app.py
+```
+
+See [matching deployment and demonstration](docs/matching-deployment.md) for artifact
+installation, sample mode, integrity checks, permissions, and rollback.
