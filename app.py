@@ -21,6 +21,7 @@ from src.resume_studio import build_resume_docx, TEMPLATES
 from src.market_filters import (REGION_SUBREGIONS, filter_labels, filter_location, group_counts, group_name, label_counts, labels, sorted_states, state_region, state_subregion)
 from src.dashboard_charts import DEFAULT_CHARTS, available_charts, chart_data, draw_chart, valid_salary
 from src.matching_index import load_matching_resources
+from src.career_fit import analyze_career_fit
 from src.recommendation import rank_job_categories, score_jobs
 
 from src.industry_groups import LOOKUP
@@ -475,6 +476,44 @@ def matching_page(jobs: pd.DataFrame, source: str, accent: str, matcher) -> None
     displayed = subset(scored, "job_function", target)
     displayed = displayed.dropna(subset=[ranking_method]).sort_values(
         [ranking_method, "job_id"], ascending=[False, True]).head(top_k)
+    links = scored[["job_id", "job_function"]].explode("job_function").rename(columns={"job_function": "category"})
+    links = links.dropna(subset=["category"])
+    paths = (rank_job_categories(scored[["job_id", "text_score"]], links,
+                                 score_column="text_score", m=5)
+             if not links.empty else pd.DataFrame(columns=["category", "category_score"]))
+    analysis = analyze_career_fit(candidate, scored, paths, preferred=target, source=source)
+    st.subheader("Your Career Fit Analysis")
+    st.caption(f"Based on {source.lower()} historical postings; scores show model similarity, not hiring probability or current vacancies.")
+    with st.expander("Candidate profile summary", expanded=True):
+        st.write("**Education and major:**", analysis["education"] or "Not documented in the confirmed profile")
+        st.write("**Documented experience:**", analysis["experience"] or "Not documented in the confirmed profile")
+        st.write("**Confirmed skills:**", ", ".join(analysis["skills"]) or "None confirmed")
+        st.write("**Historical categories with confirmed skill overlap:**", ", ".join(analysis["domains"]) or "No category skill overlap verified")
+    with st.expander("Recommended career paths", expanded=True):
+        if not analysis["categories"]:
+            st.info("No career category has positive text similarity for this profile.")
+        for item in analysis["categories"]:
+            st.markdown(f"**{item['category']} · Existing category text similarity: {item['score']:.3f}**")
+            st.write("Representative historical titles:", ", ".join(item["titles"]) or "Unavailable")
+            st.write("Supporting matched skills:", ", ".join(item["matched"]) or "None verified")
+            st.write("Potential skills to verify:", ", ".join(item["gaps"]) or "None observed")
+            st.caption(item["explanation"])
+    with st.expander("Strengths and potential gaps"):
+        st.write("**Strongly aligned skills:**", ", ".join(analysis["aligned"]) or "None verified")
+        st.write("**Transferable across paths:**", ", ".join(analysis["transferable"]) or "None verified")
+        st.write("**Frequently requested, unverified skills:**", ", ".join(analysis["unverified"][:8]) or "None observed")
+        st.caption("Unverified means absent from confirmed evidence, not absent from your abilities. Education and experience gaps cannot be established from missing resume details alone.")
+    with st.expander("Skill demand comparison"):
+        if analysis["demand"]:
+            chart = pd.DataFrame([{"Skill": skill, "Top historical postings": count,
+                                   "Evidence": "Confirmed" if skill in {x.casefold() for x in analysis["skills"]} else "Unverified"}
+                                  for skill, count in analysis["demand"].most_common(10)])
+            st.bar_chart(chart, x="Skill", y="Top historical postings", color="Evidence")
+        else:
+            st.info("No detected skill labels are available in the recommended historical postings.")
+    with st.expander("Prioritized development suggestions"):
+        for priority, suggestion in enumerate(analysis["suggestions"], 1):
+            st.write(f"{priority}. {suggestion}")
     st.subheader("Recommended Historical Jobs")
     st.caption(f"Method: {method} · Job pool: {source} · Baseline text weight: 0.5 for Hybrid")
     if displayed.empty:
@@ -512,17 +551,10 @@ def matching_page(jobs: pd.DataFrame, source: str, accent: str, matcher) -> None
     else:
         st.info("No unverified detected skills in the displayed recommendations.")
     st.subheader("Alternative Career Paths")
-    if "job_function" in scored.columns:
-        links = scored[["job_id", "job_function"]].explode("job_function").rename(columns={"job_function": "category"})
-        links = links.dropna(subset=["category"])
-        if not links.empty:
-            paths = rank_job_categories(scored[["job_id", "text_score"]], links,
-                                         score_column="text_score", m=5)
-            st.dataframe(paths.head(8), hide_index=True, use_container_width=True)
-        else:
-            st.info("Category labels are not available for these jobs.")
+    if not paths.empty:
+        st.dataframe(paths.head(8), hide_index=True, use_container_width=True)
     else:
-        st.info("Category labels are not available in this dataset.")
+        st.info("Category labels are not available for these jobs.")
 
 
 def resume_studio_page() -> None:
