@@ -1,6 +1,7 @@
 """Studio import populates the editable fields and replaces old candidate data."""
 
 from streamlit.testing.v1 import AppTest
+from pathlib import Path
 
 
 def test_studio_repeated_pasted_imports():
@@ -127,3 +128,63 @@ def test_studio_keeps_detected_skills_without_explicit_section():
     assert not runner.exception
     assert "Python" in runner.text_area(key="studio_skills").value
     assert "SQL" in runner.text_area(key="studio_skills").value
+
+
+def test_multi_entry_import_survives_widget_cleanup_and_exports_all_lines(monkeypatch):
+    from io import BytesIO
+    from docx import Document
+    import app as app_module
+    from src.resume_draft import restore_widgets
+
+    source = (Path(__file__).parent / "fixtures/synthetic_multi_resume.txt").read_text()
+    exported = []
+    original = app_module.build_resume_docx
+
+    def capture(fields, template):
+        data = original(fields, template)
+        exported.append(data)
+        return data
+
+    monkeypatch.setattr(app_module, "build_resume_docx", capture)
+    runner = AppTest.from_string("from app import resume_studio_page\nresume_studio_page()")
+    runner.run()
+    runner.text_area(key="studio_paste").set_value(source)
+    runner.button(key="extract_resume").click().run()
+    assert not runner.exception
+    assert runner.text_input(key="studio_location").value == ""
+    assert runner.text_area(key="studio_summary").value == ""
+    assert "Central Community College" in runner.text_area(key="studio_education").value
+    assert "Civic Library" in runner.text_area(key="studio_experience").value
+    assert len(runner.text_area(key="studio_experience").value.splitlines()) > 20
+    assert "Community Mapping Project" in runner.text_area(key="studio_projects").value
+    assert "PUBLICATIONS" in runner.text_area(key="studio_additional").value
+    draft = runner.session_state["jobscope_resume_draft"]
+    assert len(draft["section_blocks"]) >= 8
+    state = dict(draft)
+    session = {"jobscope_resume_draft": state}
+    restore_widgets(session)
+    assert session["studio_experience"] == runner.text_area(key="studio_experience").value
+    document = Document(BytesIO(exported[-1]))
+    output = "\n".join(paragraph.text for paragraph in document.paragraphs)
+    for line in source.splitlines()[1:]:
+        cleaned = line.strip().lstrip("•*- ").strip()
+        if cleaned and cleaned not in {"EDUCATION", "PROJECTS", "SKILLS"}:
+            assert cleaned in output, cleaned
+    runner.text_area(key="studio_additional").set_value(
+        runner.text_area(key="studio_additional").value + "\nEdited optional detail").run()
+    revised = "\n".join(p.text for p in Document(BytesIO(exported[-1])).paragraphs)
+    assert "Edited optional detail" in revised
+
+
+def test_pdf_style_section_headings_populate_studio_fields():
+    source = (Path(__file__).parent / "fixtures/synthetic_pdf_section_order.txt").read_text()
+    runner = AppTest.from_string("from app import resume_studio_page\nresume_studio_page()").run()
+    runner.text_area(key="studio_paste").set_value(source)
+    runner.button(key="extract_resume").click().run()
+    assert not runner.exception
+    assert "Research Intern" in runner.text_area(key="studio_experience").value
+    assert "Community Data Project" in runner.text_area(key="studio_projects").value
+    assert "Transit Mapping Project" in runner.text_area(key="studio_projects").value
+    assert "Student Committee Coordinator" in runner.text_area(key="studio_additional").value
+    assert "Cycling and community workshops" in runner.text_area(key="studio_additional").value
+    assert "Community Data Project" not in runner.text_area(key="studio_experience").value

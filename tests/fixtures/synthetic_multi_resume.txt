@@ -1,0 +1,62 @@
+MORGAN LEE | morgan.lee@example.com | 212-555-0147 | github.com/morganlee
+EDUCATION
+North River University — MS Data Science, 2025
+- Thesis: reproducible analysis of public transit data
+Lakeview College — BS Mathematics, 2022
+- Honors program
+Central Community College — AS Computer Science, 2020
+- Transfer coursework
+RESEARCH EXPERIENCE
+Research Assistant | North River Lab | Sep 2024–May 2025
+- Cleaned survey records and documented data quality checks.
+- Built Python notebooks for reproducible analysis.
+- Documented assumptions in a methods note that continued
+  on a second visual line after PDF text extraction.
+- Compared model outputs with manually reviewed examples.
+- Presented methods to an interdisciplinary team.
+- Maintained a versioned research log.
+- Wrote an internal methods note.
+- Coordinated weekly research reviews.
+PROJECTS
+Transit Reliability Dashboard | 2025
+- Built an interactive dashboard using public schedule data.
+- Documented assumptions and validation checks.
+Community Mapping Project | 2023
+- Created maps from published geographic data.
+- Shared a reproducible notebook with collaborators.
+INTERNSHIP EXPERIENCE
+Data Intern | Harbor Analytics | Jun 2023–Aug 2023
+- Standardized incoming spreadsheet fields.
+- Checked joins against source identifiers.
+- Created SQL summaries for weekly reports.
+- Reviewed anomalies with a supervisor.
+- Wrote data definitions for recurring metrics.
+- Prepared charts for stakeholder meetings.
+- Updated the reporting checklist.
+RELEVANT EXPERIENCE
+Program Coordinator | Civic Library | Jan 2021–May 2022
+- Scheduled community workshops and tracked attendance.
+- Managed registration records with documented access rules.
+- Drafted monthly program summaries.
+- Collaborated with volunteers on event logistics.
+- Resolved participant questions and recorded follow-ups.
+- Maintained a shared calendar and status notes.
+- Trained new volunteers on the registration process.
+LEADERSHIP EXPERIENCE
+Student Club Treasurer | North River University | 2024–2025
+- Maintained the club budget and presented monthly reports.
+EXTRACURRICULAR ACTIVITIES
+Community Science Volunteer | 2022–2024
+- Supported weekend workshops for local students.
+CERTIFICATIONS
+Example Data Stewardship Certificate, 2024
+LANGUAGES
+English; French
+AWARDS
+Community Service Award, 2023
+PUBLICATIONS
+Lee, M. (2025). Example research abstract.
+SELECTED SERVICE:
+Member of the synthetic data review committee.
+SKILLS
+Python, SQL, spreadsheet analysis, public speaking

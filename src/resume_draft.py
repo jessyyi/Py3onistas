@@ -1,13 +1,14 @@
 """Per-session resume draft independent of Streamlit widget lifecycle."""
 
 FIELDS = ("name", "email", "phone", "location", "links", "summary",
-          "education", "experience", "projects", "skills")
+          "education", "experience", "projects", "skills", "additional")
 DEFAULT_TEMPLATE = "Technical Classic"
 
 
 def empty_draft():
     """Create an isolated draft with all editable fields."""
-    return {**{field: "" for field in FIELDS}, "template": DEFAULT_TEMPLATE}
+    return {**{field: "" for field in FIELDS}, "template": DEFAULT_TEMPLATE,
+            "section_order": [], "section_blocks": [], "original_fields": {}}
 
 
 def current_draft(state):
@@ -42,6 +43,9 @@ def import_fields(state, fields):
     for field in FIELDS:
         draft[field] = fields.get(field, "")
         state[f"studio_{field}"] = draft[field]
+    draft["section_order"] = list(fields.get("section_order", []))
+    draft["section_blocks"] = list(fields.get("section_blocks", []))
+    draft["original_fields"] = {field: draft[field] for field in FIELDS}
     state["jobscope_resume_draft"] = draft
     return draft
 

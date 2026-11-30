@@ -15,10 +15,10 @@ from docx import Document
 from pypdf import PdfReader
 
 from src.feature_extraction import extract_skills
-from src.resume_profile import extract_profile_evidence
-from src.resume_studio import build_resume_docx, TEMPLATES
+from src.resume_profile import extract_profile_evidence, extract_resume_content
+from src.resume_studio import build_resume_docx, ordered_resume_sections, TEMPLATES
 from src.resume_draft import (restore_widgets,
-                              save_widgets, import_fields, merge_matching_profile, clear_draft)
+                              save_widgets, import_fields, merge_matching_profile, clear_draft, FIELDS)
 from src.market_filters import (REGION_SUBREGIONS, filter_labels, filter_location, group_counts, group_name, label_counts, labels, sorted_states, state_region, state_subregion)
 from src.dashboard_charts import DEFAULT_CHARTS, available_charts, chart_data, draw_chart, valid_salary
 from src.matching_index import load_matching_resources
@@ -608,21 +608,14 @@ def resume_studio_page() -> None:
             if not raw:
                 st.warning("Please upload a text-based resume or paste text.")
             else:
-                evidence = extract_profile_evidence(raw)
-                skills_found = "\n".join(evidence["skills_lines"]) or ", ".join(extract_skills(raw))
-                fields_found = {
-                    "name": evidence["name"], "email": evidence["email"],
-                    "phone": evidence["phone"], "location": evidence["location"],
-                    "links": " | ".join(evidence["links"]),
-                    "summary": evidence["summary"],
-                    "education": "\n".join(evidence["education_lines"]),
-                    "experience": "\n".join(evidence["experience_lines"]),
-                    "projects": "\n".join(evidence["project_lines"]),
-                    "skills": skills_found,
-                }
-                import_fields(st.session_state, fields_found)
+                content = extract_resume_content(raw)
+                content["links"] = " | ".join(content["links"])
+                content["skills"] = content["skills"] or ", ".join(extract_skills(raw))
+                import_fields(st.session_state, content)
                 st.session_state["studio_matching_text"] = raw
-                st.session_state["studio_draft_ready"] = any(fields_found.values())
+                st.session_state["studio_draft_ready"] = any(
+                    any(char.isalnum() for char in content[field]) for field in FIELDS
+                )
                 if st.session_state["studio_draft_ready"]:
                     st.success("Draft populated in Edit Your Resume. Review the preview and download the DOCX below.")
                 else:
@@ -643,11 +636,15 @@ def resume_studio_page() -> None:
         experience = st.text_area("Experience (one entry per line, bullets with '- ')", height=155, key="studio_experience", on_change=save_widgets, args=(st.session_state,))
         projects = st.text_area("Projects", height=110, key="studio_projects", on_change=save_widgets, args=(st.session_state,))
         skills = st.text_area("Skills", height=75, key="studio_skills", on_change=save_widgets, args=(st.session_state,))
+        additional = st.text_area("Additional Information", height=110, key="studio_additional", on_change=save_widgets, args=(st.session_state,))
         fields = {"name":name, "email":email, "phone":phone, "location":location, "links":links,
                   "summary":summary, "education":education, "experience":experience,
-                  "projects":projects, "skills":skills}
+                  "projects":projects, "skills":skills, "additional":additional,
+                  "section_order": st.session_state["jobscope_resume_draft"]["section_order"],
+                  "section_blocks": st.session_state["jobscope_resume_draft"]["section_blocks"],
+                  "original_fields": st.session_state["jobscope_resume_draft"]["original_fields"]}
         save_widgets(st.session_state)
-        if any(fields.values()):
+        if any(fields[field] for field in FIELDS):
             st.caption("Draft saved for this session")
         export = build_resume_docx(fields, template)
         if st.button("Match Jobs with Updated Resume", use_container_width=True):
@@ -678,8 +675,7 @@ def resume_studio_page() -> None:
         with st.expander("Preview Resume Text", expanded=st.session_state.get("studio_draft_ready", False)):
             st.markdown(f"**{name or 'Your Name'}**")
             st.caption(" · ".join(v for v in (email, phone, location, links) if v))
-            for title, value in [("Summary", summary), ("Education", education),
-                                 ("Experience", experience), ("Projects", projects), ("Skills", skills)]:
+            for title, value in ordered_resume_sections(fields):
                 if value.strip():
                     st.markdown(f"**{title}**")
                     st.text(value)

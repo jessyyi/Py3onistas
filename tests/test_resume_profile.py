@@ -1,5 +1,6 @@
-from src.resume_profile import extract_profile_evidence, parse_sections
-from src.resume_studio import build_resume_docx
+from pathlib import Path
+from src.resume_profile import extract_profile_evidence, extract_resume_content, parse_sections
+from src.resume_studio import build_resume_docx, ordered_resume_sections
 from io import BytesIO
 from docx import Document
 
@@ -142,3 +143,98 @@ def test_pdf_docx_and_pasted_text_share_structured_parser():
         assert result["email"] == "alex@example.com"
         assert result["location"] == "New York, NY"
         assert result["summary"] == "Original summary."
+
+
+def test_complete_resume_content_preserves_multi_entry_sections_and_order():
+    source = (Path(__file__).parent / "fixtures/synthetic_multi_resume.txt").read_text()
+    content = extract_resume_content(source)
+    concise = extract_profile_evidence(source)
+    assert len(concise["education_lines"]) <= 8
+    assert len(concise["experience_lines"]) <= 12
+    assert content["summary"] == content["location"] == ""
+    assert all(school in content["education"] for school in
+               ("North River University", "Lakeview College", "Central Community College"))
+    assert all(employer in content["experience"] for employer in
+               ("North River Lab", "Harbor Analytics", "Civic Library"))
+    assert len(content["experience"].splitlines()) > 20
+    assert "Community Mapping Project" in content["projects"]
+    assert "Student Club Treasurer" in content["experience"]
+    assert all(section in content["additional"] for section in
+               ("EXTRACURRICULAR ACTIVITIES", "CERTIFICATIONS", "LANGUAGES", "AWARDS", "PUBLICATIONS", "SELECTED SERVICE:"))
+    assert [block["field"] for block in content["section_blocks"]][:4] == [
+        "education", "experience", "projects", "experience"]
+    profile = {**content, "links": " | ".join(content["links"]),
+               "original_fields": {field: content[field] for field in
+                                   ("summary", "education", "experience", "projects", "skills", "additional")}}
+    ordered = ordered_resume_sections(profile)
+    assert [heading for heading, _ in ordered][:4] == [
+        "Education", "Experience", "Projects", "Experience"]
+    profile["experience"] += "\n- Edited leadership detail."
+    edited_order = ordered_resume_sections(profile)
+    assert [heading for heading, _ in edited_order][:4] == [
+        "Education", "Experience", "Projects", "Experience"]
+    assert "Edited leadership detail" in edited_order[-2][1] or any(
+        "Edited leadership detail" in value for _, value in edited_order)
+    document = Document(BytesIO(build_resume_docx(profile)))
+    exported = "\n".join(paragraph.text for paragraph in document.paragraphs)
+    assert exported.index("North River Lab") < exported.index("Transit Reliability Dashboard") < exported.index("Harbor Analytics")
+    assert "Edited leadership detail." in exported
+    for line in source.splitlines()[1:]:
+        cleaned = line.strip().lstrip("•*- ").strip()
+        if cleaned and cleaned not in {"EDUCATION", "PROJECTS", "SKILLS"}:
+            assert cleaned in exported, cleaned
+    for contact in ("MORGAN LEE", "morgan.lee@example.com", "212-555-0147", "github.com/morganlee"):
+        assert contact in exported
+
+
+def test_multi_entry_docx_import_uses_complete_content_parser():
+    from app import parse_resume
+
+    source = (Path(__file__).parent / "fixtures/synthetic_multi_resume.txt").read_text()
+    document = Document()
+    for line in source.splitlines():
+        document.add_paragraph(line)
+    buffer = BytesIO()
+    document.save(buffer)
+    content = extract_resume_content(parse_resume("synthetic.docx", buffer.getvalue()))
+    assert "Central Community College" in content["education"]
+    assert "Civic Library" in content["experience"]
+    assert "Community Mapping Project" in content["projects"]
+    assert "SELECTED SERVICE:" in content["additional"]
+    assert content["summary"] == content["location"] == ""
+
+
+def test_school_and_employer_locations_are_not_candidate_contact_details():
+    text = ("Alex Chen\nEDUCATION\nExample University | New York, NY\n"
+            "EXPERIENCE\nAnalyst | Example Company | Boston, MA")
+    content = extract_resume_content(text)
+    assert content["location"] == content["summary"] == ""
+    assert "New York, NY" in content["education"]
+    assert "Boston, MA" in content["experience"]
+
+
+def test_studio_heading_expansion_does_not_change_matching_section_parser():
+    text = "Alex Chen\nRESEARCH EXPERIENCE\nNorth River Lab\n- Documented data checks."
+    assert parse_sections(text)["experience"] == []
+    assert "North River Lab" in extract_resume_content(text)["experience"]
+
+
+def test_pdf_style_research_projects_and_additional_boundaries():
+    source = (Path(__file__).parent / "fixtures/synthetic_pdf_section_order.txt").read_text()
+    content = extract_resume_content(source)
+    assert [block["field"] for block in content["section_blocks"]] == [
+        "education", "experience", "projects", "additional", "additional", "additional"]
+    assert "Research Intern" in content["experience"]
+    assert "Community Data Project" in content["projects"]
+    assert "Transit Mapping Project" in content["projects"]
+    assert "RESEARCH QUESTION" in content["projects"]
+    assert "Student Committee Coordinator" in content["additional"]
+    assert "Cycling and community workshops" in content["additional"]
+    assert "Community Data Project" not in content["experience"]
+    assert "Student Committee Coordinator" not in content["experience"]
+    profile = {**content, "links": " | ".join(content["links"]),
+               "original_fields": {field: content[field] for field in
+                                   ("summary", "education", "experience", "projects", "skills", "additional")}}
+    output = "\n".join(p.text for p in Document(BytesIO(build_resume_docx(profile))).paragraphs)
+    assert output.index("Research Intern") < output.index("Community Data Project")
+    assert output.index("Transit Mapping Project") < output.index("Student Committee Coordinator")

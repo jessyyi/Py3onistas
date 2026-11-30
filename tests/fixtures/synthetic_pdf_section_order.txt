@@ -1,0 +1,20 @@
+CASEY RIVERA | casey@example.com | 212-555-0100
+EDUCATION
+Example University — MS Applied Statistics
+RELEVANT EXPERIENCE
+Research Intern | Example Lab | 2024
+- Analyzed survey responses and documented methods.
+- Presented a concise progress update.
+RESEARCH AND PROJECTS
+Community Data Project | 2025
+RESEARCH QUESTION
+How can a public data collection be summarized responsibly?
+- Built a reproducible notebook from approved records.
+Transit Mapping Project | 2023
+- Created a map and documented its sources.
+ADDITIONAL INFORMATION
+LEADERSHIP
+Student Committee Coordinator | 2024
+- Organized meetings and recorded decisions.
+INTERESTS
+Cycling and community workshops
