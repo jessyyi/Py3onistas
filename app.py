@@ -16,14 +16,17 @@ from pypdf import PdfReader
 
 from src.feature_extraction import extract_skills
 from src.resume_profile import extract_profile_evidence
-from src.resume_studio import build_resume_docx, ordered_resume_sections, TEMPLATES
+from src.resume_studio import build_resume_docx, ordered_resume_sections, SECTION_TITLES, TEMPLATES
 from src.resume_draft import (restore_widgets,
                               save_widgets, import_fields, merge_matching_profile, clear_draft,
-                              current_draft, FIELDS)
+                              current_draft, FIELDS, accept_revision, keep_original,
+                              can_undo_revision, undo_revision, DISMISSED_REVISIONS, REVISION_HISTORY)
 from src.resume_optimization import (
     compare_matching_scores, format_score, resume_changes, studio_candidate,
     studio_import, target_from_job, target_is_current, targeted_evidence,
+    evidence_action, has_explicit_skill_list,
 )
+from src.resume_revisions import proposed_revisions
 from src.matching import prepare_candidate
 from src.market_filters import (REGION_SUBREGIONS, filter_labels, filter_location, group_counts, group_name, label_counts, labels, sorted_states, state_region, state_subregion)
 from src.dashboard_charts import DEFAULT_CHARTS, available_charts, chart_data, draw_chart, valid_salary
@@ -627,11 +630,68 @@ def clear_resume_target(state):
     state.pop("jobscope_resume_comparison", None)
 
 
+def show_targeted_suggestions(fields, target, explicit_skills):
+    """Show source evidence and explain how it relates to the target labels."""
+    if not target.has_description:
+        st.caption("The full job description is unavailable. Suggestions use only the posting title and detected skill labels.")
+    evidence = targeted_evidence(fields, target, explicit_skills=explicit_skills)
+    st.markdown("**Explicitly listed skills**")
+    if explicit_skills:
+        st.text(fields["skills"])
+    elif fields["skills"].strip():
+        st.caption("The Skills field was populated by import detection. Review those entries before listing them as your own.")
+    else:
+        st.caption("No skills are listed in the draft.")
+    st.write("**Listed skills matching this target**", ", ".join(evidence["listed_matches"]) or "None")
+    st.write("**Target skills demonstrated in education, work, or projects**",
+             ", ".join(evidence["demonstrated"]) or "No supporting passages identified")
+    st.write("**Unverified target skills**", ", ".join(evidence["unverified"]) or "None identified")
+    if not target.skill_labels:
+        st.caption("This posting has no detected skill labels.")
+    for bullet in evidence["bullets"]:
+        st.write(evidence_action(bullet))
+        st.code(bullet.text, language=None, wrap_lines=True)
+    listed_only = sorted(set(evidence["listed_matches"]) - set(evidence["demonstrated"]))
+    if listed_only:
+        st.write(f"Your draft lists {', '.join(listed_only)}. If you used one of these skills in an existing "
+                 "role, course, or project, connect it to that specific example.")
+    if evidence["unverified"]:
+        st.caption("Check unverified labels against your actual experience before adding any skills.")
+
+
+def show_optional_revisions(fields, target, explicit_skills):
+    """Let the user inspect, accept, dismiss, or undo individual text changes."""
+    state = st.session_state
+    target_skills = target.skill_labels if target else ()
+    dismissed = state.get(DISMISSED_REVISIONS, ())
+    revisions = [revision for revision in proposed_revisions(
+        fields, target_skills=target_skills, explicit_skills=explicit_skills
+    ) if revision.key not in dismissed]
+    if state.get(REVISION_HISTORY):
+        can_undo = can_undo_revision(state)
+        st.button("Undo Last Accepted Revision", on_click=undo_revision, args=(state,), disabled=not can_undo,
+                  help="Undo is available while the field still matches the accepted revision.")
+    if not revisions:
+        st.caption("No pending revisions for the current draft.")
+    for revision in revisions:
+        with st.expander(f"{revision.title} · {SECTION_TITLES[revision.field]}"):
+            before, after = st.columns(2)
+            before.markdown("**Original text**")
+            before.code(revision.before, language=None, wrap_lines=True)
+            after.markdown("**Proposed text**")
+            after.code(revision.after, language=None, wrap_lines=True)
+            before.button("Accept", key=f"accept_{revision.key}",
+                          on_click=accept_revision, args=(state, revision))
+            after.button("Keep Original", key=f"keep_{revision.key}",
+                         on_click=keep_original, args=(state, revision))
+
+
 def resume_optimization_panel(fields, export):
     """Render session-only resume differences and target-specific guidance."""
     state = st.session_state
     original = state.get("jobscope_resume_original")
     target = state.get("jobscope_resume_target")
+    explicit_skills = has_explicit_skill_list(fields, original)
     st.subheader("Resume Optimization")
     if target:
         st.text(target.title)
@@ -641,22 +701,12 @@ def resume_optimization_panel(fields, export):
     else:
         st.caption("Select Tailor Resume for This Job on a Job Matching result to choose a target.")
 
-    suggestions, differences, scores = st.tabs([
-        "Tailored Suggestions", "Original vs. Edited Resume", "Matching Score Comparison",
+    suggestions, differences, scores, revisions = st.tabs([
+        "Tailored Suggestions", "Original vs. Edited Resume", "Matching Score Comparison", "Optional Revisions",
     ])
     with suggestions:
         if target:
-            if not target.has_description:
-                st.caption("The job description is unavailable. Suggestions use the posting title and detected skill labels.")
-            coverage, sections = targeted_evidence(fields, target)
-            st.write("**Confirmed matching skills**", ", ".join(coverage["matched_skills"]) or "None")
-            st.write("**Unverified job skills**", ", ".join(coverage["unverified_skills"]) or "None detected")
-            for field, evidence in sections.items():
-                st.write(f"Emphasize existing references to {', '.join(evidence['skills'])} in {field.title()}.")
-                for line in evidence["lines"]:
-                    st.text(line)
-            if coverage["unverified_skills"]:
-                st.caption("Review unverified skills against your actual experience before adding them to the resume.")
+            show_targeted_suggestions(fields, target, explicit_skills)
         else:
             st.info("Choose a target to see suggestions based on its historical evidence.")
     with differences:
@@ -688,6 +738,8 @@ def resume_optimization_panel(fields, export):
             show_resume_score_comparison(state, target, original, fields)
         else:
             st.info("Import a resume and select a target job to compare scores.")
+    with revisions:
+        show_optional_revisions(fields, target, explicit_skills)
     if target:
         st.download_button("Download Tailored Resume", data=export, file_name="jobscope_tailored_resume.docx",
                            mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document")

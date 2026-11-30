@@ -1,0 +1,21 @@
+CASEY PARK
+casey.park@example.com
+EDUCATION
+Example University | Data Science | 2024
+- Applied Statistics in a health policy methods course.
+PROFESSIONAL EXPERIENCE
+Analytics Intern | Example Health Cooperative | 2024–2025
+•  Analyzed  120,000 claims with SQL and Python to assess utilization,
+reducing the monthly review time by 24%.
+
+• Built a dashboard with SQL to summarize reimbursement by provider.
+• Produced data quality reports and acheived a 95% audit pass rate.
+RESEARCH AND PROJECTS
+Community Cost Trends | 2025
+• Used Python and Statistics to compare
+costs across 4 cohorts for a class report.
+• Planned to learn R for future analysis.
+SKILLS
+QGIS, SQL, Python, Claims Abstraction, Excel
+ADDITIONAL INFORMATION
+Volunteers with the local library.

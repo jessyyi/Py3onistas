@@ -3,6 +3,8 @@
 FIELDS = ("name", "email", "phone", "location", "links", "summary",
           "education", "experience", "projects", "skills", "additional")
 DEFAULT_TEMPLATE = "Technical Classic"
+REVISION_HISTORY = "jobscope_resume_revision_history"
+DISMISSED_REVISIONS = "jobscope_resume_dismissed_revisions"
 
 
 def empty_draft():
@@ -47,7 +49,47 @@ def import_fields(state, fields):
     draft["section_blocks"] = list(fields.get("section_blocks", []))
     draft["original_fields"] = {field: draft[field] for field in FIELDS}
     state["jobscope_resume_draft"] = draft
+    state.pop(REVISION_HISTORY, None)
+    state.pop(DISMISSED_REVISIONS, None)
     return draft
+
+
+def _live_field(state, field):
+    """Prefer the widget value if a manual edit arrived with a button click."""
+    return state.get(f"studio_{field}", current_draft(state)[field])
+
+
+def accept_revision(state, revision):
+    """Apply a proposal only to the exact draft shown in its preview."""
+    if _live_field(state, revision.field) != revision.before:
+        return
+    state[f"studio_{revision.field}"] = revision.after
+    save_widgets(state)
+    state[REVISION_HISTORY] = (*state.get(REVISION_HISTORY, ()), revision)
+
+
+def keep_original(state, revision):
+    """Dismiss an exact proposal without touching the editor or its history."""
+    if _live_field(state, revision.field) == revision.before:
+        dismissed = state.get(DISMISSED_REVISIONS, frozenset())
+        state[DISMISSED_REVISIONS] = dismissed | {revision.key}
+
+
+def can_undo_revision(state):
+    """Check that undo would preserve any newer manual changes."""
+    history = state.get(REVISION_HISTORY, ())
+    return bool(history and _live_field(state, history[-1].field) == history[-1].after)
+
+
+def undo_revision(state):
+    """Restore the preceding draft value when it has not since been edited."""
+    if not can_undo_revision(state):
+        return
+    history = state[REVISION_HISTORY]
+    revision = history[-1]
+    state[f"studio_{revision.field}"] = revision.before
+    save_widgets(state)
+    state[REVISION_HISTORY] = history[:-1]
 
 
 def merge_matching_profile(state, profile):
@@ -69,6 +111,7 @@ def clear_draft(state):
                 "studio_draft_ready", "jobscope_matching_transfer",
                 "jobscope_resume_original", "jobscope_resume_target",
                 "jobscope_resume_comparison", "jobscope_open_target_studio",
+                REVISION_HISTORY, DISMISSED_REVISIONS,
                 "resume_matching_upload", "resume_matching_paste",
                 "jobscope_matching_profile",
                 "resume_matching_fingerprint", "resume_matching_skills",

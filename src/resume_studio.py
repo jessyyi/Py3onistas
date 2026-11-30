@@ -31,9 +31,16 @@ def ordered_resume_sections(profile: dict) -> list[tuple[str, str]]:
                 or current == originals.get(field)):
             continue
         lines = current.splitlines()
-        positions = []
+        # An accepted cleanup can remove the first redundant heading. Later
+        # anchors still recover the interleaved blocks, including an empty first block.
+        positions = [0]
         start = 0
-        for block in originals_for_field:
+        first_anchor = originals_for_field[0]["text"].splitlines()[0].strip()
+        for index, line in enumerate(lines):
+            if line.strip():
+                start = index + 1 if line.strip() == first_anchor else index
+                break
+        for block in originals_for_field[1:]:
             heading_line = block["text"].splitlines()[0].strip()
             position = next((index for index in range(start, len(lines))
                              if lines[index].strip() == heading_line), None)

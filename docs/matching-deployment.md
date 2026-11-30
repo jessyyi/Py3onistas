@@ -107,11 +107,10 @@ runtime rejects full matching before deserializing the model and falls back to s
 
 ## Validation and limitations
 
-The original 115 tests remain intact. New synthetic bundles test missing files,
-invalid metadata, checksums before deserialization, runtime mismatch, matrix and ID
-alignment, vectorizer configuration, cache invalidation, text scores, exact top-10
-rankings, missing skill fallback, full/sample selection, sample UI submission, and
-download verification. All tests run without the historical dataset.
+The final Python 3.12 suite has **194 passing tests** and can run without the
+local matching bundle. It covers artifact integrity, exact top-10 comparison on
+synthetic indexes, skill fallback, full and sample selection, category and skill
+aggregation, matching score comparisons, and the Studio editor and DOCX export.
 
 A separate local check loaded the existing full artifacts without refitting, reused
 the cached object, and compared seven profiles (five domains, empty and out-of-vocabulary)
@@ -147,14 +146,44 @@ posting with several category labels contributes once per detected skill. Resume
 Studio preserves the wording of explicitly listed skills, including terms outside
 the matching dictionary; only detected dictionary skills transfer into matching.
 
-Resume Studio does not import awards, certifications, publications, leadership,
-activities, or research into dedicated editor fields or the DOCX. Those headings
-serve as section boundaries during parsing. Scanned PDFs need OCR or pasted text,
-and DOCX content in tables, headers, or text boxes is not extracted. Parsed names,
-locations, dates, degrees, and roles still require user review. Dictionary coverage,
-historical sampling, and the human evaluation limits documented elsewhere in this
-repository remain unchanged. Public full matching remains gated on redistribution
-clearance for the posting-derived artifacts and a live Cloud memory and latency test.
+## Resume Studio and targeted optimization
+
+Studio imports text from a text-based PDF, DOCX paragraphs, or pasted input. It
+keeps complete education, experience, project, and skill sections, including the
+original order of interleaved sections. Common secondary sections such as awards,
+certifications, and activities go into Additional Information. The editor, preview,
+and DOCX export use the same ordering metadata. Scans need OCR or pasted text.
+Complex columns, tables, headers, text boxes, and ambiguous headings may require
+manual cleanup. The Word templates lay out the text in a single column.
+
+**Tailor Resume for This Job** opens Studio with the selected historical posting.
+The original import and its extracted fields, the editable draft, the target, and
+revision history live in the current Streamlit session. A target change preserves
+existing edits. **Start New Resume** clears the resume and optimization state.
+The text comparison shows additions, modifications, and removals by field.
+
+Suggestions rank complete resume bullets by overlap with detected target skills
+and give priority to existing measurements. Studio distinguishes listed skills,
+skills evidenced in education, work or projects, and unverified job skill labels.
+Full matching has no original posting text, so the suggestions use the available
+title and labels. The rules join likely PDF wraps and can miss ambiguous layouts
+or metrics. Optional revisions preview skill reordering, allowlisted spelling
+corrections, spacing and bullet cleanup, and redundant heading removal. **Accept**
+applies a proposed edit, **Keep Original** dismisses it, and **Undo Last Accepted
+Revision** restores the previous field while it still matches the accepted value.
+**Download Tailored Resume** exports the full current draft as an editable DOCX.
+
+**Compare Matching Scores** uses the original and edited Education, Experience,
+and recognized Skills fields. It checks the dataset, index version, and posting ID,
+then scores both profiles against one aligned sparse row using the existing TF-IDF
+and hybrid formulas. It reports signed score changes and matched or unverified
+skills. The baseline uses the Studio fields and can differ from the shorter
+profile used to rank recommendation cards. Scores measure model relevance.
+
+An earlier local benchmark on the same comparison implementation measured warm
+two-profile medians of **3.0 ms** for the 500-posting sample and **6.5 ms** for the
+119,055-posting index over 30 runs per mode. These timings exclude index loading,
+browser rendering, and the initial ranking across the job pool.
 
 ## Submission review
 
@@ -202,7 +231,9 @@ cold restart. It does not load the model until the app's validation has complete
 The public downloader is not a private-release client; a private release requires
 an approved authenticated delivery mechanism, and credentials must be Cloud secrets.
 
-The committed `data/app/market_jobs.parquet` and `market_metadata.json` serve Market
+The supported configuration for the existing public app is **sample Job Matching
+with 500 postings**, with the full matching Release disabled. The committed
+`data/app/market_jobs.parquet` and `market_metadata.json` serve Market
 Explorer from the repository on Cloud. Their market checksum is checked on load.
 The full matching bundle has matching copies of those files, checked against its own
 metadata and the reviewed manifest. They do not need to be copied into `data/app`.
@@ -261,16 +292,10 @@ requires a live Cloud memory and latency test. Multiple sessions, chart renderin
 cache copies, downloading, and decompression can raise the peak. Use the explicit
 sample matching mode for a reliable demonstration if the app approaches its limit.
 
-Final local test suite: **168 passed, 0 failed**. The tests cover full/sample
-matching, artifact validation, Career Fit Analysis, Resume Studio extraction,
-and cross-page draft preservation.
-A local browser check pasted a complete synthetic resume, verified the populated
-editor and expanded preview, downloaded and opened a 36,900-byte valid DOCX, and
-confirmed that its name, contact details, summary, education, experience, projects,
-and skills matched the supplied text. Editing the summary changed both preview and
-a second DOCX; importing a different resume cleared the previous candidate fields.
-A subsequent browser check imported and edited an Alex Chen resume, navigated through
-Job Matching and Market Explorer, returned to Resume Studio with all edits intact,
-verified the downloaded DOCX, and confirmed Start New Resume cleared the draft.
-Cloud deployment and public Release delivery remain untested because redistribution
-permission is unconfirmed and the Release is unpublished.
+Local browser validation used synthetic documents in sample and full matching
+modes. It exercised target selection, score comparisons, cross-page persistence,
+and opened the downloaded Word files to check their content and section order.
+A synthetic PDF regression for the Healthcare Economics Analyst target verified
+wrapped evidence, existing metrics, and the Accept, Keep Original, and Undo
+actions. Public full matching and Release delivery remain pending redistribution
+clearance and live capacity testing.

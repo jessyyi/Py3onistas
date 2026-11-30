@@ -2,16 +2,18 @@
 
 from dataclasses import dataclass
 from difflib import SequenceMatcher
-from itertools import islice
+import re
 
 import numpy as np
 import pandas as pd
 
 from src.feature_extraction import extract_skills
-from src.matching import prepare_candidate, skill_coverage
+from src.matching import prepare_candidate
 from src.recommendation import score_jobs
 from src.resume_draft import FIELDS
 from src.resume_profile import extract_resume_content
+from src.resume_revisions import BULLET, reflow_bullets
+from src.resume_studio import SECTION_TITLES
 
 
 @dataclass(frozen=True)
@@ -20,6 +22,7 @@ class OriginalResume:
 
     text: str
     fields: tuple[tuple[str, str], ...]
+    inferred_skills: str = ""
 
 
 @dataclass(frozen=True)
@@ -39,8 +42,9 @@ def studio_import(text):
     """Prepare the complete editable fields and separate immutable original."""
     fields = extract_resume_content(text)
     fields["links"] = " | ".join(fields["links"])
-    fields["skills"] = fields["skills"] or ", ".join(extract_skills(text))
-    original = OriginalResume(text, tuple((field, fields[field]) for field in FIELDS))
+    inferred_skills = "" if fields["skills"] else ", ".join(extract_skills(text))
+    fields["skills"] = fields["skills"] or inferred_skills
+    original = OriginalResume(text, tuple((field, fields[field]) for field in FIELDS), inferred_skills)
     return fields, original
 
 
@@ -88,22 +92,102 @@ def target_is_current(target, matcher, source):
             and str(matcher.jobs.iloc[target.position]["job_id"]) == target.job_id)
 
 
-def targeted_evidence(fields, target):
-    """Locate confirmed target skills in existing resume text."""
-    candidate = studio_candidate(fields)
-    coverage = skill_coverage(candidate["skills"], target.skill_labels)
-    matched = set(coverage["matched_skills"])
-    sections = {}
-    for field in ("summary", "education", "experience", "projects", "additional"):
-        text = fields[field]
-        found = sorted(matched.intersection(skill.casefold() for skill in extract_skills(text)))
-        if found:
-            examples = (
-                line.strip() for line in text.splitlines()
-                if matched.intersection(skill.casefold() for skill in extract_skills(line))
-            )
-            sections[field] = {"skills": found, "lines": list(islice(examples, 2))}
-    return coverage, sections
+_MEASURE = re.compile(
+    r"(?<![\w.])(?:[$€£]\s*\d[\d,.]*(?:\s?(?:[kmb]|million|billion)\b)?"
+    r"|\d[\d,.]*\s?(?:%|percent\b|[x×](?!\w)|bps\b|percentage points?\b)"
+    r"|\d[\d,.]*(?:[kmb]|\s(?:thousand|million|billion))?\+?\s+"
+    r"(?:seconds?|minutes?|hours?|days?|weeks?|months?|records?|claims?|patients?|members?|"
+    r"providers?|hospitals?|cases?|visits?|rows?|datasets?|files?|reports?|dashboards?|"
+    r"clients?|users?|participants?|stakeholders?|teams?|studies?|cohorts?|projects?|models?|queries?)(?!\w))",
+    re.I,
+)
+_USAGE = re.compile(
+    r"\b(?:used|using|applied|analy[sz]\w*|develop\w*|build\w*|built|creat\w*|designed|"
+    r"implement\w*|automated|queried|wrote|programmed|modeled|modelled|evaluated|processed|"
+    r"cleaned|validated|visualized|leveraged|measured|delivered|produced|performed|"
+    r"completed|coursework|conducted|researched|managed|reduced|increased|improved|"
+    r"maintained|prepared|worked|integrated|generated|forecast\w*|estimated|compared|"
+    r"supported|assisted|simulated|optimized|tested|reported)\b", re.I,
+)
+_ASPIRATIONAL = re.compile(
+    r"\b(?:no|not|never|without|seeking|plan(?:ned)? to (?:use|learn)|"
+    r"will learn|want to learn|learning to|interested in learning|"
+    r"familiar with|self[- ]studying)\b", re.I,
+)
+
+
+@dataclass(frozen=True)
+class EvidenceBullet:
+    """A complete quoted bullet with detected target skills and existing measures."""
+
+    field: str
+    text: str
+    skills: tuple[str, ...]
+    measures: tuple[str, ...]
+
+
+def has_explicit_skill_list(fields, original):
+    """Keep untouched import guesses distinct from text listed in the resume."""
+    current = re.sub(r"\s+", "", fields["skills"]).casefold()
+    inferred = re.sub(r"\s+", "", original.inferred_skills).casefold() if original else ""
+    return bool(current) and current != inferred
+
+
+def targeted_evidence(fields, target, *, explicit_skills=True):
+    """Separate listed skills, evidence from resume bullets, and unverified labels."""
+    labels = {label.strip().casefold() for label in target.skill_labels if label.strip()}
+    listed = set()
+    if explicit_skills:
+        for item in re.split(r"[,;|\n]", fields["skills"]):
+            bullet = BULLET.fullmatch(item)
+            item = (bullet["body"] if bullet else item).strip()
+            if not _ASPIRATIONAL.search(item):
+                listed.add(item.casefold())
+                listed.update(skill.casefold() for skill in extract_skills(item))
+    listed_matches = listed & labels
+    demonstrated = set()
+    work = []
+    seen = set()
+    anchors = {block["text"].split("\n", 1)[0].strip()
+               for block in fields.get("section_blocks", [])}
+    for field in ("experience", "projects", "education"):
+        for raw in reflow_bullets(fields[field], anchors=anchors):
+            line = raw.strip()
+            bullet = BULLET.fullmatch(line)
+            body = bullet["body"] if bullet else line
+            if not _USAGE.search(body) or _ASPIRATIONAL.search(body):
+                continue
+            detected = {skill.casefold() for skill in extract_skills(body)}
+            demonstrated.update(detected)
+            matched = tuple(sorted(detected & labels))
+            identity = " ".join(body.casefold().split())
+            if matched and identity not in seen:
+                measures = tuple(dict.fromkeys(match[0] for match in _MEASURE.finditer(body)))
+                work.append(EvidenceBullet(field, line, matched, measures))
+                seen.add(identity)
+    work.sort(key=lambda item: (-len(item.skills), -bool(item.measures)))
+    return {
+        "listed_matches": sorted(listed_matches),
+        "demonstrated": sorted(demonstrated & labels),
+        "unverified": sorted(labels - listed_matches - demonstrated),
+        "bullets": work[:3],
+    }
+
+
+def evidence_action(bullet):
+    """Suggest a concrete presentation edit using only the evidence in the bullet."""
+    skills = ", ".join(bullet.skills)
+    section = SECTION_TITLES[bullet.field]
+    if bullet.measures:
+        measures = ", ".join(bullet.measures)
+        return (f"Bring this {section} evidence forward for the target's {skills} labels. "
+                f"Keep the existing measure ({measures}) attached to the work it describes.")
+    action = {
+        "experience": "Move this bullet ahead of duties with less overlap within the same role.",
+        "projects": "Put this method next to the project deliverable it supported, if the draft identifies one.",
+        "education": "Keep this example under the coursework or research where you used the skill.",
+    }
+    return f"This {section} evidence connects your work to {skills}. {action[bullet.field]}"
 
 
 class _SinglePostingMatcher:

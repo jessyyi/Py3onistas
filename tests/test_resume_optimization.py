@@ -147,10 +147,11 @@ def test_target_transfer_preserves_existing_edits_and_start_new_clears_session(s
     assert state["studio_projects"].endswith("Added an analysis note.")
     assert state["jobscope_resume_original"] is original
     assert state["jobscope_resume_target"] is target
-    coverage, sections = targeted_evidence(state["jobscope_resume_draft"], target)
-    assert coverage["matched_skills"] == ["python"]
-    assert coverage["unverified_skills"] == ["sql"]
-    assert sections == {"projects": {"skills": ["python"], "lines": ["- Built a Python dashboard."]}}
+    evidence = targeted_evidence(state["jobscope_resume_draft"], target)
+    assert evidence["listed_matches"] == ["python"]
+    assert evidence["demonstrated"] == ["python"]
+    assert evidence["unverified"] == ["sql"]
+    assert evidence["bullets"][0].text == "- Built a Python dashboard."
     state["jobscope_resume_comparison"] = ("old", {})
     clear_draft(state)
     assert state["jobscope_resume_draft"] == empty_draft()
