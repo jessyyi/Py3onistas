@@ -581,13 +581,25 @@ def resume_studio_page() -> None:
                 st.warning("Please upload a text-based resume or paste text.")
             else:
                 evidence = extract_profile_evidence(raw)
-                st.session_state["studio_education"] = "\n".join(evidence["education_lines"])
-                st.session_state["studio_experience"] = "\n".join(evidence["experience_lines"])
-                st.session_state["studio_projects"] = "\n".join(evidence["project_lines"])
-                st.session_state["studio_skills"] = ", ".join(extract_skills(raw))
-                st.session_state["studio_email"] = evidence["email"]
+                skills_found = ", ".join(extract_skills(raw))
+                fields_found = {
+                    "name": evidence["name"], "email": evidence["email"],
+                    "phone": evidence["phone"], "location": evidence["location"],
+                    "links": " | ".join(evidence["links"]),
+                    "summary": evidence["summary"],
+                    "education": "\n".join(evidence["education_lines"]),
+                    "experience": "\n".join(evidence["experience_lines"]),
+                    "projects": "\n".join(evidence["project_lines"]),
+                    "skills": skills_found,
+                }
+                for field, value in fields_found.items():
+                    st.session_state[f"studio_{field}"] = value
                 st.session_state["studio_matching_text"] = raw
-                st.success("Draft extracted. Review every field before exporting.")
+                st.session_state["studio_draft_ready"] = any(fields_found.values())
+                if st.session_state["studio_draft_ready"]:
+                    st.success("Draft populated in Edit Your Resume. Review the preview and download the DOCX below.")
+                else:
+                    st.warning("No recognizable resume details were found. Paste more complete text or edit the fields manually.")
         template = st.selectbox("Resume Layout", list(TEMPLATES), key="studio_template")
         st.caption("Technical Classic: compact tech resume · Editorial Modern: refined hierarchy · Research Minimal: academic-friendly layout")
         st.info("Imported formatting, dates and roles may be incomplete. The editor never invents experience or achievements.")
@@ -597,13 +609,14 @@ def resume_studio_page() -> None:
         name = c1.text_input("Full Name", key="studio_name")
         email = c2.text_input("Email", key="studio_email")
         location = c1.text_input("Location", key="studio_location")
+        phone = c1.text_input("Phone Number", key="studio_phone")
         links = c2.text_input("LinkedIn / Portfolio", key="studio_links")
         summary = st.text_area("Professional Summary", height=75, key="studio_summary")
         education = st.text_area("Education", height=100, key="studio_education")
         experience = st.text_area("Experience (one entry per line, bullets with '- ')", height=155, key="studio_experience")
         projects = st.text_area("Projects", height=110, key="studio_projects")
         skills = st.text_area("Skills", height=75, key="studio_skills")
-        fields = {"name":name, "email":email, "location":location, "links":links,
+        fields = {"name":name, "email":email, "phone":phone, "location":location, "links":links,
                   "summary":summary, "education":education, "experience":experience,
                   "projects":projects, "skills":skills}
         export = build_resume_docx(fields, template)
@@ -622,9 +635,9 @@ def resume_studio_page() -> None:
                            file_name="jobscope_resume.docx",
                            mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
                            type="primary", use_container_width=True)
-        with st.expander("Preview Resume Text", expanded=False):
+        with st.expander("Preview Resume Text", expanded=st.session_state.get("studio_draft_ready", False)):
             st.markdown(f"**{name or 'Your Name'}**")
-            st.caption(" · ".join(v for v in (email, location, links) if v))
+            st.caption(" · ".join(v for v in (email, phone, location, links) if v))
             for title, value in [("Summary", summary), ("Education", education),
                                  ("Experience", experience), ("Projects", projects), ("Skills", skills)]:
                 if value.strip():

@@ -47,7 +47,7 @@ def build_resume_docx(profile: dict[str, str], template: str = "Technical Classi
     r.bold = True
     r.font.size = Pt(18 if template != "Editorial Modern" else 20)
     r.font.color.rgb = RGBColor(*settings["color"])
-    contact = " | ".join(filter(None, [profile.get("email", "").strip(), profile.get("location", "").strip(), profile.get("links", "").strip()]))
+    contact = " | ".join(filter(None, [profile.get("email", "").strip(), profile.get("phone", "").strip(), profile.get("location", "").strip(), profile.get("links", "").strip()]))
     if contact:
         p = document.add_paragraph(contact)
         p.alignment = 1
