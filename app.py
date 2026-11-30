@@ -743,10 +743,14 @@ def main() -> None:
     def matching_view():
         """Load the matching dataset and render the recommendation interface."""
         try:
-            matcher, source, fallback_reason = load_matching_resources(
+            matcher, source, _fallback_reason = load_matching_resources(
                 mode=os.getenv("JOBSCOPE_MATCHING_MODE", "auto").lower())
-            if fallback_reason:
-                st.warning(f"{fallback_reason} Displaying demonstration sample.")
+            if source == "Demonstration sample":
+                st.info(
+                    "Job Matching is using a demonstration sample of historical "
+                    "postings. Full matching resources are unavailable on this "
+                    "deployment."
+                )
             matching_page(matcher.jobs, source, accent, matcher)
 
         except Exception as exc:

@@ -29,7 +29,7 @@ To demonstrate automatic fallback:
 JOBSCOPE_MATCHING_DIR=/nonexistent/jobscope-index python -m streamlit run app.py
 ```
 
-The warning explains the unavailable resource and the pool label explicitly says
+The page displays a plain sample-mode notice, and the pool label explicitly says
 Demonstration sample. Matching never loads raw/processed full data or fits the full
 index, even if the legacy `JOBSCOPE_DATA_MODE=full` market option is present.
 Only the small committed sample is fitted when full resources cannot be used.
