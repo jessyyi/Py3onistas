@@ -247,12 +247,16 @@ requires a live Cloud memory and latency test. Multiple sessions, chart renderin
 cache copies, downloading, and decompression can raise the peak. Use the explicit
 sample matching mode for a reliable demonstration if the app approaches its limit.
 
-Final local test suite: **162 passed, 0 failed**. The tests cover full/sample
-matching, artifact validation, Career Fit Analysis, and Resume Studio extraction.
+Final local test suite: **164 passed, 0 failed**. The tests cover full/sample
+matching, artifact validation, Career Fit Analysis, Resume Studio extraction,
+and cross-page draft preservation.
 A local browser check pasted a complete synthetic resume, verified the populated
 editor and expanded preview, downloaded and opened a 36,900-byte valid DOCX, and
 confirmed that its name, contact details, summary, education, experience, projects,
 and skills matched the supplied text. Editing the summary changed both preview and
 a second DOCX; importing a different resume cleared the previous candidate fields.
-Cloud deployment and public Release delivery remain untested because the Release is
-unpublished.
+A subsequent browser check imported and edited an Alex Chen resume, navigated through
+Job Matching and Market Explorer, returned to Resume Studio with all edits intact,
+verified the downloaded DOCX, and confirmed Start New Resume cleared the draft.
+Cloud deployment and public Release delivery remain untested because redistribution
+permission is unconfirmed and the Release is unpublished.

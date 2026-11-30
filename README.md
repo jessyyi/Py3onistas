@@ -46,8 +46,9 @@ After matching, Career Fit Analysis summarizes confirmed profile details and
 historical posting evidence. Matching scores are relevance signals, not hiring
 probabilities or current openings. Resume Studio extracts an editable draft from
 pasted text or a text-based PDF/DOCX, opens its preview, and offers a Word download.
-The final local suite has **162 passing tests**; the browser-based DOCX export was
-opened and checked against a complete synthetic resume.
+The final local suite has **164 passing tests**. Browser validation confirmed
+cross-page resume draft preservation and opened the exported DOCX against a
+complete synthetic resume.
 
 ```sh
 python -m pip install -r requirements.txt -c deployment/matching-constraints.txt
